@@ -1,4 +1,5 @@
-import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Menu, Plus, X } from "lucide-react";
 
 export type WorkspaceTab = "analyze" | "projects" | "insights" | "market" | "reports";
 
@@ -16,46 +17,98 @@ const NAV_LINKS: { id: WorkspaceTab; label: string }[] = [
   { id: "reports", label: "Reports" },
 ];
 
-export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
+function NavigationLinks({
+  activeTab,
+  onSelectTab,
+  onSelect,
+}: {
+  activeTab: WorkspaceTab;
+  onSelectTab: (tab: WorkspaceTab) => void;
+  onSelect?: () => void;
+}) {
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-[#4a8fff]/15 bg-[#040814]/95">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Zone 1: Tekharyn brand lockup */}
+    <>
+      {NAV_LINKS.map((item) => {
+        const active = activeTab === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              onSelectTab(item.id);
+              onSelect?.();
+            }}
+            aria-current={active ? "page" : undefined}
+            className={`border-b-2 py-2 text-left text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa] ${
+              active
+                ? "border-[#4a8fff] text-white"
+                : "border-transparent text-slate-400 hover:text-slate-100"
+            }`}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+    };
+  }, [mobileMenuOpen]);
+
+  const startNewAnalysis = () => {
+    setMobileMenuOpen(false);
+    onNewAnalysis();
+  };
+
+  return (
+    <header
+      ref={headerRef}
+      className="no-print sticky top-0 z-30 border-b border-[#4a8fff]/15 bg-[#040814]/95"
+    >
+      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8 md:gap-8">
         <button
           type="button"
-          onClick={() => onSelectTab("analyze")}
+          onClick={() => {
+            setMobileMenuOpen(false);
+            onSelectTab("analyze");
+          }}
           aria-label="Tekharyn home"
-          className="inline-flex items-center whitespace-nowrap shrink-0"
+          title="Tekharyn"
+          className="inline-flex min-w-0 shrink items-center whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa]"
         >
-          <img src="/brand/tekharyn-logo-dark.svg" alt="" className="h-7 w-auto" />
+          <img src="/brand/tekharyn-logo-dark.svg" alt="" className="h-10 w-auto max-w-[150px] md:h-11 md:max-w-[170px]" />
         </button>
 
-        {/* Zone 2: Clean single-line text navigation links */}
         <nav
           aria-label="Primary workspace navigation"
-          className="flex items-center gap-5 overflow-x-auto sm:gap-7"
+          className="hidden items-center gap-5 md:flex md:gap-7"
         >
-          {NAV_LINKS.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onSelectTab(item.id)}
-                className={`border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? "border-[#4a8fff] text-white"
-                    : "border-transparent text-slate-400 hover:text-slate-100"
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+          <NavigationLinks activeTab={activeTab} onSelectTab={onSelectTab} />
         </nav>
 
-        {/* Zone 3: Single primary action */}
-        <div className="shrink-0">
+        <div className="ml-auto hidden shrink-0 md:block">
           <button
             type="button"
             onClick={onNewAnalysis}
@@ -65,7 +118,44 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
             New Analysis
           </button>
         </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-2 md:hidden">
+          <button
+            type="button"
+            onClick={startNewAnalysis}
+            aria-label="New Analysis"
+            title="New Analysis"
+            className="btn-primary-glow inline-flex h-10 w-10 items-center justify-center rounded-lg text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa]"
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-primary-navigation"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-700 bg-slate-900/80 text-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa]"
+          >
+            {mobileMenuOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
+
+      <nav
+        id="mobile-primary-navigation"
+        aria-label="Mobile workspace navigation"
+        hidden={!mobileMenuOpen}
+        className="border-t border-[#4a8fff]/15 bg-[#040814] px-4 py-2 shadow-xl md:hidden sm:px-6"
+      >
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col">
+          <NavigationLinks
+            activeTab={activeTab}
+            onSelectTab={onSelectTab}
+            onSelect={() => setMobileMenuOpen(false)}
+          />
+        </div>
+      </nav>
     </header>
   );
 }
