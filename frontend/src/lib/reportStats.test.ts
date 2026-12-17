@@ -11,6 +11,7 @@ import {
   STAGE_DEFINITIONS,
   stageIndexFromProgress,
   stageStatusForIndex,
+  trainStageStatuses,
 } from "./reportStats";
 import type { GroundlyReport, SavedProject } from "../types/groundly";
 
@@ -174,6 +175,19 @@ test("stage progression helpers map progress to passed/active/pending while wait
   assert.equal(stageStatusForIndex(2, 2), "active");
   assert.equal(stageStatusForIndex(4, 2), "pending");
   assert.equal(stageStatusForIndex(0, -1), "pending");
+});
+
+test("train scene is neutral at idle and shows completion only from explicit statuses", () => {
+  assert.deepEqual(trainStageStatuses(false, -1), ["pending", "pending", "pending", "pending", "pending"]);
+  assert.deepEqual(
+    trainStageStatuses(false, -1, ["done", "done", "done", "done", "done"]),
+    ["done", "done", "done", "done", "done"],
+  );
+  assert.deepEqual(trainStageStatuses(true, 2), ["passed", "passed", "active", "pending", "pending"]);
+  assert.deepEqual(
+    trainStageStatuses(true, 2, ["done", "done", "active", "pending", "pending"]),
+    ["done", "done", "active", "pending", "pending"],
+  );
 });
 
 test("STAGE_DEFINITIONS has the 5 real pipeline stages, with no unsourced 'fact' lines", () => {

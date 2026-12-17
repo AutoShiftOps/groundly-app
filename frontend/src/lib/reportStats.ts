@@ -104,6 +104,19 @@ export function stageStatusForIndex(
   return "pending";
 }
 
+/** Idle previews stay neutral; active/passed/done states only describe a run. */
+export function trainStageStatuses(
+  isRunning: boolean,
+  activeStageIndex: number,
+  supplied?: StageStatus[],
+): StageStatus[] {
+  return STAGE_DEFINITIONS.map(
+    (_, index) =>
+      supplied?.[index] ??
+      (isRunning ? stageStatusForIndex(index, activeStageIndex) : "pending"),
+  );
+}
+
 export function stageIndexFromProgress(progress: number): number {
   if (progress <= 0) return 0;
   return Math.min(4, Math.floor(Math.min(99.9, progress) / 20));
