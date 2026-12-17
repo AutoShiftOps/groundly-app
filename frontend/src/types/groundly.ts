@@ -165,22 +165,21 @@ export interface GroundlyReport {
     risk_flags: BusinessMetric | null;
   };
   // Real City of Mississauga open-data business-directory lookup
-  // (agents/mississauga_data.py) -- present only when the request's
-  // geography qualified (Mississauga/GTA/Ontario); undefined/null
-  // otherwise, never a fabricated default. See ReportView.tsx's
+  // (agents/mississauga_data.py) -- present only for the exact
+  // Mississauga, Ontario, Canada target; undefined/null otherwise.
+  // See ReportView.tsx's
   // directory badge, which renders only when directory_status is set.
   directory_status?: "found" | "sector_context" | "not_found" | null;
   directory_matches?: number | null;
   directory_exact_match?: boolean | null;
+  directory_name_search_attempted?: boolean | null;
   directory_total_sector?: number | null;
   // Whole-report retrieval-health summary computed from the same real
   // citations the UI itself renders -- "grounded" if at least one
   // framework has a real citation, "unavailable" otherwise.
   rag_status?: "grounded" | "search_text_only" | "unavailable" | null;
-  // The geography actually used for retrieval/directory lookup (always
-  // present) and whether the backend applied its own default because
-  // the request sent none -- shown in the report header so a user who
-  // never typed a geography can see why directory data appears at all.
+  // The normalized geography used for retrieval ("Global" when blank)
+  // and whether the user left the optional geography field blank.
   geography?: string;
   geography_defaulted?: boolean;
   // unify/3-gemini: which provider actually generated this report --

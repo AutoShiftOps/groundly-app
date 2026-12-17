@@ -13,7 +13,7 @@ from agents import rag_pipeline
 from routers.progress import STAGES, StageProgress
 
 ALL_FRAMEWORKS = ["pestel", "swot", "tam", "bmc", "porter", "stp", "bcg", "value_chain", "balanced_scorecard", "ansoff"]
-BODY = {"idea": "A quarterly tax app for Austin freelancers", "geography": "Austin, TX", "frameworks": ALL_FRAMEWORKS}
+BODY = {"idea": "A quarterly tax app for Austin freelancers", "geography": "Austin, Texas, United States", "frameworks": ALL_FRAMEWORKS}
 
 # Per-framework step delays chosen so frameworks finish out of order and
 # some finish writing before others finish searching.

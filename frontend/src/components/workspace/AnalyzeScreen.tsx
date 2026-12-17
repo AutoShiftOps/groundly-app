@@ -230,7 +230,7 @@ export function AnalyzeScreen({
                   Target geography
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] leading-snug text-slate-300">
-                  {geography.trim() || "Mississauga, ON (default)"}
+                  {geography.trim() || "Global (default)"}
                 </p>
               </div>
             </div>
@@ -421,16 +421,19 @@ export function AnalyzeScreen({
                   htmlFor="geography-input"
                   className="block text-[11px] font-medium text-slate-400"
                 >
-                  Target Geography (Optional)
+                  Target Geography (Optional · blank = global)
                 </label>
                 <input
                   id="geography-input"
                   type="text"
                   value={geography}
                   onChange={(e) => setGeography(e.target.value)}
-                  placeholder="e.g. Mississauga, ON"
+                  placeholder="e.g. Mississauga, Ontario, Canada"
                   className="mt-1 w-full rounded-lg border border-slate-700/80 bg-[#050a18] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-[#4a8fff] focus:outline-none"
                 />
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                  Leave blank for a worldwide scan. For a specific market, include its country; for example, Mississauga, Ontario, Canada.
+                </p>
               </div>
             </div>
 
