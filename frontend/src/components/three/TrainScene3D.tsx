@@ -10,7 +10,7 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
-import { STAGE_DEFINITIONS, stageStatusForIndex } from "../../lib/reportStats";
+import { STAGE_DEFINITIONS, trainStageStatuses } from "../../lib/reportStats";
 import type { StageStatus } from "../../types/groundly";
 import {
   createCarAuraTexture,
@@ -39,7 +39,7 @@ import {
 export type CameraPreset = "overview" | "active" | "lowTrack";
 
 interface TrainScene3DProps {
-  activeStageIndex: number; // -1 = showcase (Car 4 Testing active matching mockup), 0..4 = running stage
+  activeStageIndex: number; // -1 = idle showcase; 0..4 = running stage
   progress?: number; // 0..100 live progress when running
   // Per-car status and label during a run (real stream events, or the
   // timer fallback) -- computed once in App so the train and the status
@@ -240,9 +240,10 @@ export default function TrainScene3D({
     }
 
     const aspect = width / height;
-    const overviewHalfW = aspect > 2.3 ? 10.6 : 10.1;
+    const overviewHalfW =
+      aspect > 2.3 ? 10.2 : aspect > 1.25 ? 9.5 : 8.8;
     const overviewZ =
-      Math.max(8.4, overviewHalfW / (0.315 * Math.max(1.25, aspect))) /
+      Math.max(8.4, overviewHalfW / (0.315 * Math.max(0.7, aspect))) /
       Math.max(0.5, stateRef.current.adjustments.cameraZoomFactor);
     const initialPreset = CAMERA_PRESETS.overview;
     const initCamX =
@@ -284,7 +285,12 @@ export default function TrainScene3D({
     indigoRim.position.set(12, 8, -10);
     scene.add(indigoRim);
 
-    const activeAuraLight = new THREE.PointLight(0xffbf3b, 4.4, 8.0, 1.7);
+    const activeAuraLight = new THREE.PointLight(
+      0xffbf3b,
+      stateRef.current.isRunning ? 4.4 : 0,
+      8.0,
+      1.7,
+    );
     activeAuraLight.position.set(1.5, 1.8, 1.4);
     scene.add(activeAuraLight);
 
@@ -520,7 +526,7 @@ export default function TrainScene3D({
       if (stateRef.current.selectedStageIndex !== null) {
         return Math.max(0, Math.min(4, stateRef.current.selectedStageIndex));
       }
-      return 3;
+      return 2;
     }
 
     function assignSmokeRole(slotIndex: number): number {
@@ -623,7 +629,11 @@ export default function TrainScene3D({
       const given = stateRef.current.stageStatuses;
       const labels = stateRef.current.stageLabels;
       const wf = stateRef.current.wireframeMode;
-      const statuses = cars.map((_, i) => given?.[i] ?? stageStatusForIndex(i, activeIdx));
+      const statuses = trainStageStatuses(
+        stateRef.current.isRunning,
+        activeIdx,
+        given,
+      );
       const statusKey = `${statuses.join()}|${labels?.join() ?? ""}|${selIdx}`;
       const statusDirty = statusKey !== lastStatusKey;
       if (!statusDirty && wf === lastAppliedWireframe) {
@@ -647,13 +657,15 @@ export default function TrainScene3D({
       cars,
       curve,
       currentCenterT,
-      initActiveIdx,
+      stateRef.current.isRunning ? initActiveIdx : -1,
       0,
       curveLen,
       stateRef.current.adjustments.carGapScale,
       stateRef.current.adjustments.trackYOffset,
     );
     const activeCarInit = cars[initActiveIdx] ?? cars[3];
+    activeAuraLight.intensity =
+      stateRef.current.isRunning && activeCarInit.status === "active" ? 4.4 : 0;
     updateTrackRailColors(trackRefs, activeCarInit.currentT);
 
     smokePool.forEach((sp, idx) => {
@@ -715,10 +727,15 @@ export default function TrainScene3D({
           activeCarObj.group.position.z + 1.1,
         );
         activeAuraLight.color.setHex(STAGE_COLORS[activeCarObj.status].primary);
-        activeAuraLight.intensity = 4.4 + Math.sin(elapsed * 3.0) * 0.6;
+        activeAuraLight.intensity = stateRef.current.isRunning && activeCarObj.status === "active"
+          ? 4.4 + Math.sin(elapsed * 3.0) * 0.6
+          : 0;
       }
 
-      const showSparks = activeCarObj && activeStageIdx < 4;
+      const showSparks =
+        stateRef.current.isRunning &&
+        activeCarObj?.status === "active" &&
+        activeStageIdx < 4;
       if (showSparks && activeCarObj) {
         _vec3A
           .copy(activeCarObj.sparkAnchorLocal)
@@ -814,7 +831,7 @@ export default function TrainScene3D({
         cars,
         curve,
         currentCenterT,
-        activeIdx,
+        stateRef.current.isRunning ? activeIdx : -1,
         stateRef.current.paused ? 0 : elapsed,
         curveLen,
         stateRef.current.adjustments.carGapScale,
@@ -884,9 +901,10 @@ export default function TrainScene3D({
         const curAspect = camera.aspect || 1.77;
         const adj = stateRef.current.adjustments;
         if (stateRef.current.cameraPreset === "overview") {
-          const halfW = curAspect > 2.3 ? 10.6 : 10.1;
+          const halfW =
+            curAspect > 2.3 ? 10.2 : curAspect > 1.25 ? 9.5 : 8.8;
           const ovZ =
-            Math.max(8.4, halfW / (0.315 * Math.max(1.25, curAspect))) /
+            Math.max(8.4, halfW / (0.315 * Math.max(0.7, curAspect))) /
             Math.max(0.5, adj.cameraZoomFactor);
           _targetPos.set(
             preset.pos[0] + adj.cameraXOffset,
@@ -929,7 +947,12 @@ export default function TrainScene3D({
         activeInit.group.position.z + 1.1,
       );
       activeAuraLight.color.setHex(STAGE_COLORS[activeInit.status].primary);
-      const showInitSparks = initActiveIdx < 4;
+      activeAuraLight.intensity =
+        stateRef.current.isRunning && activeInit.status === "active" ? 4.4 : 0;
+      const showInitSparks =
+        stateRef.current.isRunning &&
+        activeInit.status === "active" &&
+        initActiveIdx < 4;
       sparkInstanced.visible = showInitSparks;
       emberPoints.visible = showInitSparks;
       if (showInitSparks) {
@@ -1001,9 +1024,10 @@ export default function TrainScene3D({
         if (stateRef.current.cameraPreset === "overview") {
           const preset = CAMERA_PRESETS.overview;
           const curAspect = camera.aspect || 1.77;
-          const halfW = curAspect > 2.3 ? 10.6 : 10.1;
+          const halfW =
+            curAspect > 2.3 ? 10.2 : curAspect > 1.25 ? 9.5 : 8.8;
           const ovZ =
-            Math.max(8.4, halfW / (0.315 * Math.max(1.25, curAspect))) /
+            Math.max(8.4, halfW / (0.315 * Math.max(0.7, curAspect))) /
             Math.max(0.5, adj.cameraZoomFactor);
           camera.position.set(
             preset.pos[0] + adj.cameraXOffset,
@@ -1079,13 +1103,21 @@ export default function TrainScene3D({
   }, []);
 
   const resolvedStageIdx =
-    hoveredStage ??
-    selectedStageIndex ??
-    (activeStageIndex >= 0 ? activeStageIndex : 3);
+    hoveredStage ?? selectedStageIndex ?? (activeStageIndex >= 0 ? activeStageIndex : 2);
+  const sceneStatuses = trainStageStatuses(
+    isRunning,
+    activeStageIndex >= 0 ? activeStageIndex : resolvedStageIdx,
+    stageStatuses,
+  );
+  const isFinished = sceneStatuses.length > 0 && sceneStatuses.every((status) => status === "done");
+  const hasStageFocus =
+    isFinished ||
+    hoveredStage !== null ||
+    selectedStageIndex !== null ||
+    activeStageIndex >= 0 ||
+    sceneStatuses.some((status) => status !== "pending");
   const displayStage = STAGE_DEFINITIONS[resolvedStageIdx];
-  const showcaseActiveIdx = activeStageIndex < 0 ? 3 : activeStageIndex;
-  const displayStatus =
-    stageStatuses?.[resolvedStageIdx] ?? stageStatusForIndex(resolvedStageIdx, showcaseActiveIdx);
+  const displayStatus = sceneStatuses[resolvedStageIdx];
   const displayLabel = stageLabels?.[resolvedStageIdx] ?? displayStage?.label;
 
   return (
@@ -1131,12 +1163,34 @@ export default function TrainScene3D({
             style={{ backgroundColor: STAGE_COLORS[displayStatus].hex }}
           />
           <div className="min-w-0">
-            <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-100">
-              0{resolvedStageIdx + 1} · {displayLabel}
-            </p>
-            <p className="truncate text-[11px] text-slate-400">
-              {displayStage?.subtitle}
-            </p>
+            {isFinished ? (
+              <>
+                <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-100">
+                  All five stages complete
+                </p>
+                <p className="truncate text-[11px] text-slate-400">
+                  Research finished · report ready to review
+                </p>
+              </>
+            ) : hasStageFocus ? (
+              <>
+                <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-100">
+                  0{resolvedStageIdx + 1} · {displayLabel}
+                </p>
+                <p className="truncate text-[11px] text-slate-400">
+                  {displayStage?.subtitle}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-mono text-[11px] font-semibold tracking-wide text-slate-100">
+                  Five-stage research train
+                </p>
+                <p className="truncate text-[11px] text-slate-400">
+                  Select a carriage to preview its role
+                </p>
+              </>
+            )}
           </div>
         </div>
       )}

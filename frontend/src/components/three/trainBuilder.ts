@@ -1041,6 +1041,7 @@ export function buildTrainCar(
   const rightSpan = isTail ? halfW + 0.84 : halfW + 0.09;
 
   const carGroup = new THREE.Group();
+  carGroup.scale.y = 1.18;
   const initialStatus: StageStatus = "pending";
   const palette = STAGE_COLORS[initialStatus];
 
@@ -1466,7 +1467,7 @@ export function positionTrainOnCurve(
   gapScale = 1,
   yOffset = 0,
 ): void {
-  const sparkAfterIdx = Math.min(3, Math.max(0, activeIdx));
+  const sparkAfterIdx = activeIdx < 0 ? -1 : Math.min(3, Math.max(0, activeIdx));
   const rawTs = [0, 0, 0, 0, 0];
   let accum = 0;
   for (let i = 1; i < cars.length; i++) {

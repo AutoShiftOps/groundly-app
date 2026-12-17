@@ -7,7 +7,6 @@ import {
   ChevronRight,
   Globe,
   Lightbulb,
-  Lock,
   Search,
   Sparkles,
 } from "lucide-react";
@@ -291,9 +290,8 @@ export function AnalyzeScreen({
           </div>
         </div>
 
-        <p className="mt-2.5 flex items-center justify-center gap-2 text-[11px] text-slate-500">
-          <Lock className="h-3 w-3" />
-          Analysis runs privately and stores directly in your local workspace.
+        <p className="mt-2.5 text-center text-[11px] text-slate-500">
+          Your idea is sent to Groundly&apos;s analysis service; saved reports stay in this browser.
         </p>
       </div>
     );
@@ -305,7 +303,7 @@ export function AnalyzeScreen({
         {/* Left Compose Workbench */}
         <section className="lg:col-span-5">
           <p className="font-mono text-xs uppercase tracking-wider text-[#60a5fa]">
-            Grounded Validation Workspace
+            Evidence-first validation for founders
           </p>
           <h1
             className="mt-1.5 font-display text-3xl font-extrabold leading-[1.12] tracking-tight text-white md:text-4xl"
@@ -317,14 +315,13 @@ export function AnalyzeScreen({
               </>
             ) : (
               <>
-                Describe your business <span className="idea-gradient">idea</span>
+                Test the opportunity behind your <span className="idea-gradient">business idea</span>
               </>
             )}
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-            Enter one or two sentences. Groundly dispatches a 5-stage analysis
-            train across PESTEL, Porter&apos;s Five Forces, SWOT, TAM/SAM/SOM,
-            STP, BCG, Ansoff, Value Chain, BMC, and Balanced Scorecard.
+            Pressure-test the market, customer, competition, and business model—then follow every
+            finding to the sources behind it.
           </p>
 
           <form
@@ -462,7 +459,7 @@ export function AnalyzeScreen({
 
             <div className="mt-4 border-t border-slate-800/80 pt-4">
               <p className="text-[11px] font-medium text-slate-400">
-                Load a sample venture
+                Start with an editable example
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {SAMPLE_IDEAS.map((sample) => {
@@ -501,14 +498,14 @@ export function AnalyzeScreen({
 
             <div className="mt-5 flex items-center justify-between gap-3">
               <span className="text-[11px] text-slate-500">
-                Outputs 10 verified frameworks
+                10 strategy frameworks · source-linked claims
               </span>
               <button
                 type="submit"
                 disabled={!canLaunch}
                 className="btn-primary-glow inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Launch Analysis
+                Build my evidence-backed report
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -522,8 +519,8 @@ export function AnalyzeScreen({
               <h2 className="font-display text-sm font-bold text-white">
                 3D Validation Pipeline Preview
               </h2>
-              <p className="text-xs text-slate-400">
-                Drag to orbit · Click any train car to inspect stage role
+                <p className="text-xs text-slate-400">
+                Five stages, from first read to source checks · select a car to explore
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -541,7 +538,7 @@ export function AnalyzeScreen({
                 <span>Wireframe Mode</span>
               </button>
               <span className="font-mono text-[11px] text-[#60a5fa]">
-                5 Stage Cars · Interactive WebGL
+                5-stage analysis
               </span>
             </div>
           </div>
@@ -562,14 +559,21 @@ export function AnalyzeScreen({
           {/* Selected Stage Quick Brief */}
           <div className="surface-panel mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[11px] text-[#60a5fa]">
-                Stage 0{(selectedStage ?? 3) + 1} ·{" "}
-                {STAGE_DEFINITIONS[selectedStage ?? 3].label}
-                {selectedStage === null ? " · Showcase Glide" : " · Selected"}
-              </p>
-              <p className="mt-0.5 text-xs text-slate-300">
-                {STAGE_DEFINITIONS[selectedStage ?? 3].subtitle}
-              </p>
+              {selectedStage === null ? (
+                <>
+                  <p className="font-mono text-[11px] text-[#60a5fa]">A five-stage path to a clearer decision</p>
+                  <p className="mt-0.5 text-xs text-slate-300">Select a train car to see what Groundly examines at each stage.</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-mono text-[11px] text-[#60a5fa]">
+                    Stage 0{selectedStage + 1} · {STAGE_DEFINITIONS[selectedStage].label} · Selected
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-300">
+                    {STAGE_DEFINITIONS[selectedStage].subtitle}
+                  </p>
+                </>
+              )}
             </div>
             <div className="flex items-center gap-1.5">
               {selectedStage !== null && (
