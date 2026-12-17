@@ -40,6 +40,14 @@ sidebar's locked-framework set, and the `ingest_content()` placeholder
 guard. `pytest.ini`'s `testpaths` points only at `tests/backend/unit/` --
 the real-API suite below is never picked up by a bare `pytest` run.
 
+`test_framework_evidence_contracts.py` also exercises structured output
+dispatch for all ten frameworks using synthetic offline fixtures. It checks
+the per-framework schema/field contract, citation index and source-metadata
+flow, representative supported points, and deliberately empty qualitative
+categories. Empty categories and unsupported numeric values remain honest
+gaps; tests do not pad them to create an appearance of completeness. A
+public-URL-shaped citation is not treated as proof that a claim is supported.
+
 **Real-API suite (opt-in, run explicitly before merging to `main`):**
 
 ```
