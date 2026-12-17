@@ -230,7 +230,7 @@ export function AnalyzeScreen({
                   Target geography
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] leading-snug text-slate-300">
-                  {geography.trim() || "Not specified"}
+                  {geography.trim() || "Mississauga, ON (default)"}
                 </p>
               </div>
             </div>
