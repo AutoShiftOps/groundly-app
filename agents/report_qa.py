@@ -106,9 +106,14 @@ async def answer_report_question(idea: str, results: dict, allowed: list[str], q
                 continue  # never trust an out-of-set framework name from the model
             citations = results[fw]["citations"]
             citation_index = raw_source.get("citation_index")
-            if citation_index is not None and not (1 <= citation_index <= len(citations)):
-                citation_index = None  # never trust the model's index blindly for downstream lookups
-            citation = citations[citation_index - 1] if citation_index else None
+            citation = None
+            if isinstance(citation_index, int) and not isinstance(citation_index, bool):
+                citation = next(
+                    (item for item in citations if item.get("index") == citation_index),
+                    None,
+                )
+            if citation is None:
+                citation_index = None  # absent labels must not map to another source by position
             sources.append({
                 "framework": fw,
                 "citation_index": citation_index,

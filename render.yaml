@@ -20,8 +20,8 @@ services:
         value: gemini   # "gemini" (default) or "openai" -- set to "openai" to disable the Gemini path entirely
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
-      - key: ALLOWED_ORIGIN
-        value: https://your-app.vercel.app
+      - key: ALLOWED_ORIGINS
+        value: https://groundly.autoshiftops.com
 
 # Note: database is hosted on Supabase (not Render Postgres), because Render's
 # free Postgres tier hard-deletes data after 30 days + 14-day grace period.

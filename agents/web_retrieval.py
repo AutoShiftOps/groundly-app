@@ -13,17 +13,21 @@ nothing" (return 0) -- this must degrade to the existing "insufficient
 grounded data" behavior, never to a 500.
 """
 
+import asyncio
+import ipaddress
 import logging
 import re
+import socket
 from html import unescape
 from typing import NamedTuple
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
 from agents import config  # noqa: F401  side-effect: loads backend/.env reliably
 from agents import llm_provider
 from agents.ingest import ingest_content
+from agents.source_urls import placeholder_reason
 from tavily import AsyncTavilyClient
 
 logger = logging.getLogger(__name__)
@@ -31,6 +35,10 @@ logger = logging.getLogger(__name__)
 SEARCH_DEPTH = "basic"
 
 _PAGE_FETCH_TIMEOUT = 10.0
+_MAX_PAGE_FETCH_REDIRECTS = 5
+_MAX_PAGE_FETCH_BYTES = 2_000_000
+_REDIRECT_STATUSES = {301, 302, 303, 307, 308}
+_TEXT_MEDIA_TYPES = {"text/html", "application/xhtml+xml", "text/plain"}
 _HTML_TAG_PATTERN = re.compile(r"<[^>]+>")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
 
@@ -178,22 +186,111 @@ def _is_google_redirect(url: str) -> bool:
 
 
 async def _fetch_page(url: str) -> FetchedPage:
-    """Fetches a URL (following redirects) and strips it down to plain
-    visible text. Not a real HTML parser (no script/style-block removal
-    beyond a crude tag strip) -- good enough for ingest_content()'s own
-    chunker, which only needs readable prose, not a faithful DOM
-    reconstruction. Any failure (network, non-200, non-text content)
-    raises; the caller treats that as "nothing to ingest from this URL",
-    same as a failed Tavily result."""
-    async with httpx.AsyncClient(timeout=_PAGE_FETCH_TIMEOUT, follow_redirects=True) as client:
-        response = await client.get(url, headers={"User-Agent": "Mozilla/5.0 (compatible; GroundlyBot/1.0)"})
-        response.raise_for_status()
-    html = response.text
+    """Fetch a public text page with validated, bounded redirects.
+
+    Redirects are followed manually so every destination is checked before
+    a request is made. DNS answers must all be globally routable; ambient
+    proxy settings are disabled so an untrusted proxy cannot bypass that
+    check. The returned text is intentionally a lightweight extraction,
+    not a DOM-preserving parser.
+    """
+    current_url = url
+    final_url = ""
+    html = ""
+    async with httpx.AsyncClient(
+        timeout=_PAGE_FETCH_TIMEOUT,
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        for redirect_count in range(_MAX_PAGE_FETCH_REDIRECTS + 1):
+            target = await _assert_public_fetch_target(current_url)
+            async with client.stream(
+                "GET",
+                str(target),
+                headers={"User-Agent": "Mozilla/5.0 (compatible; TekharynResearchBot/1.0)"},
+            ) as response:
+                if response.status_code in _REDIRECT_STATUSES:
+                    location = response.headers.get("location")
+                    if not location:
+                        raise ValueError("Redirect response had no Location header.")
+                    if redirect_count >= _MAX_PAGE_FETCH_REDIRECTS:
+                        raise ValueError("Page exceeded the redirect limit.")
+                    current_url = urljoin(str(target), location)
+                    continue
+
+                response.raise_for_status()
+                media_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if media_type and media_type not in _TEXT_MEDIA_TYPES:
+                    raise ValueError(f"Unsupported page content type: {media_type}")
+                content_length = response.headers.get("content-length")
+                if content_length:
+                    try:
+                        declared_length = int(content_length)
+                    except ValueError as exc:
+                        raise ValueError("Page returned an invalid Content-Length.") from exc
+                    if declared_length < 0:
+                        raise ValueError("Page returned an invalid Content-Length.")
+                    if declared_length > _MAX_PAGE_FETCH_BYTES:
+                        raise ValueError("Page exceeded the response-size limit.")
+
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body.extend(chunk)
+                    if len(body) > _MAX_PAGE_FETCH_BYTES:
+                        raise ValueError("Page exceeded the response-size limit.")
+                html = bytes(body).decode(response.encoding or "utf-8", errors="replace")
+                final_url = str(response.url)
+                break
+        else:
+            raise ValueError("Page exceeded the redirect limit.")
+
     title_match = _TITLE_PATTERN.search(html)
     title = _WHITESPACE_PATTERN.sub(" ", unescape(title_match.group(1))).strip() if title_match else None
     html = re.sub(r"(?is)<(script|style|nav|header|footer)[^>]*>.*?</\1>", " ", html)
     text = _HTML_TAG_PATTERN.sub(" ", html)
-    return FetchedPage(str(response.url), title or None, _WHITESPACE_PATTERN.sub(" ", text).strip())
+    return FetchedPage(final_url, title or None, _WHITESPACE_PATTERN.sub(" ", text).strip())
+
+
+def _validated_fetch_url(raw_url: str) -> httpx.URL:
+    try:
+        target = httpx.URL(raw_url)
+    except (httpx.InvalidURL, TypeError, ValueError) as exc:
+        raise ValueError("Malformed page URL.") from exc
+    if target.scheme not in {"http", "https"} or not target.host:
+        raise ValueError("Only absolute HTTP(S) page URLs are allowed.")
+    if target.username or target.password:
+        raise ValueError("Page URLs containing credentials are not allowed.")
+    reason = placeholder_reason(str(target))
+    if reason:
+        raise ValueError(f"Page URL is not a public source: {reason}.")
+    return target
+
+
+async def _resolve_host_addresses(host: str, port: int) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    try:
+        return [ipaddress.ip_address(host)]
+    except ValueError:
+        loop = asyncio.get_running_loop()
+        records = await asyncio.wait_for(
+            loop.getaddrinfo(host, port, type=socket.SOCK_STREAM),
+            timeout=_PAGE_FETCH_TIMEOUT,
+        )
+        addresses = []
+        for record in records:
+            try:
+                addresses.append(ipaddress.ip_address(record[4][0].split("%", 1)[0]))
+            except ValueError:
+                continue
+        return addresses
+
+
+async def _assert_public_fetch_target(raw_url: str) -> httpx.URL:
+    target = _validated_fetch_url(raw_url)
+    port = target.port or (443 if target.scheme == "https" else 80)
+    addresses = await _resolve_host_addresses(target.host, port)
+    if not addresses or any(not address.is_global for address in addresses):
+        raise ValueError(f"Page host resolves to a non-public address: {target.host}.")
+    return target
 
 
 async def search_and_ingest_gemini_grounding(query: str, framework_tag: str, max_results: int = 5) -> dict:

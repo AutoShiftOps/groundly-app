@@ -56,6 +56,10 @@ export default function App() {
   const runTokenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
+
   // Restore a shared report from the URL hash (see lib/reportLink.js --
   // same genuine gzip-in-the-hash mechanism main already shipped for
   // GitHub issue #17, no backend persistence involved).
@@ -190,6 +194,7 @@ export default function App() {
   }
 
   function handleStartNewAnalysis() {
+    window.scrollTo(0, 0);
     runTokenRef.current += 1;
     abortRef.current?.abort();
     clearSharedHash();
@@ -229,6 +234,7 @@ export default function App() {
       <TopNav
         activeTab={activeTab}
         onSelectTab={(tab) => {
+          window.scrollTo(0, 0);
           if (tab === "reports" && !activeProject && projects.length > 0) {
             setActiveProject(projects[0]);
           }
