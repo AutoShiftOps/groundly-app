@@ -14,6 +14,12 @@ check(
     /aria-expanded="false"/.test(html) &&
     /aria-controls="mobile-primary-navigation"/.test(html),
 );
+check(
+  "header wordmark is enlarged responsively and its tooltip uses the Tekharyn brand",
+  /title="Tekharyn"/.test(html) &&
+    /class="h-10 w-auto max-w-\[150px\] md:h-11 md:max-w-\[170px\]"/.test(html) &&
+    !/Groundly/.test(html),
+);
 check("hamburger control is hidden at md and above", /md:hidden/.test(html));
 check("mobile menu panel starts hidden until opened", /id="mobile-primary-navigation"[^>]*hidden=""/.test(html));
 check("mobile menu panel contains all five workspace links", ["Analyze", "Projects", "Insights", "Market", "Reports"].every((label) => mobilePanel.includes(`>${label}</button>`)));
