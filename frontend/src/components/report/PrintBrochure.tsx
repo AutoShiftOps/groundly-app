@@ -266,13 +266,7 @@ function CoverAndSummarySpread({ report, idea, title, date }: PrintBrochureProps
       <section className="print-page print-cover" data-spread="cover">
         <div className="print-cover-inner">
           <div className="print-cover-brand">
-            <span className="print-cover-hex" aria-hidden="true">
-              <svg viewBox="0 0 20 20" className="h-6 w-6" fill="none">
-                <path d="M10 2L17 6V14L10 18L3 14V6L10 2Z" stroke="currentColor" strokeWidth="1.7" />
-                <path d="M10 6.5V10L13.2 11.8" stroke="#34d399" strokeWidth="1.7" strokeLinecap="round" />
-              </svg>
-            </span>
-            Groundly
+            <img src="/brand/tekharyn-logo-dark.svg" alt="Tekharyn" className="h-9 w-auto max-w-full" />
           </div>
           <h1 className="print-cover-title">{title}</h1>
           <p className="print-cover-idea">{idea}</p>

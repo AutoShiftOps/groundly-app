@@ -325,14 +325,14 @@ export default function ReportView({
       ).toBlob();
       const url = URL.createObjectURL(blob);
       const slug =
-        (idea || title || "groundly-analysis")
+        (idea || title || "tekharyn-analysis")
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-+|-+$/g, "")
-          .slice(0, 60) || "groundly-analysis";
+          .slice(0, 60) || "tekharyn-analysis";
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${slug}-groundly-report.pdf`;
+      a.download = `${slug}-tekharyn-report.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();

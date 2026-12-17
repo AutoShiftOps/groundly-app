@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Tekharyn mark</title>
+  <desc id="desc">A geometric T monogram with a rising teal analysis path and lime endpoint.</desc>
+  <path d="M12 12h104v24H76v80H52V36H12z" fill="#0B172A"/>
+  <path d="m25 86 27-27 16 16 29-30" fill="none" stroke="#00B9C7" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter"/>
+  <path d="M91 37h15v15H91z" fill="#A3E635"/>
+</svg>

@@ -206,7 +206,7 @@
   margin: 12mm;
   background: #030712;
   @bottom-left {
-    content: "Groundly";
+    content: "Tekharyn";
     color: #94a3b8;
     font-size: 8pt;
   }
@@ -222,7 +222,7 @@
   margin: 12mm;
   background: #ffffff;
   @bottom-left {
-    content: "Groundly";
+    content: "Tekharyn";
     color: #64748b;
     font-size: 8pt;
   }
@@ -379,11 +379,6 @@
   font-weight: 800;
   font-size: 16pt;
   color: #ffffff;
-}
-
-.print-cover-hex {
-  display: inline-flex;
-  color: #60a5fa;
 }
 
 .print-cover-title {

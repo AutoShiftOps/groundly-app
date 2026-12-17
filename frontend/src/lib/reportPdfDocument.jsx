@@ -18,8 +18,9 @@
 // small, stable, already-tested pure function; keep both copies in
 // sync if the logic they express ever changes.
 import {
-  Document, Page, View, Text, Svg, Circle, Line, Rect, G, StyleSheet,
+  Document, Page, View, Text, Image, Svg, Circle, Line, Rect, G, StyleSheet,
 } from "@react-pdf/renderer";
+import TekharynLogo from "./tekharynLogoData";
 
 const COLOR = {
   bg: "#ffffff",
@@ -223,9 +224,9 @@ const s = StyleSheet.create({
   page: { paddingTop: 44, paddingBottom: 44, paddingHorizontal: 44, fontSize: 9, color: COLOR.textPrimary, fontFamily: "Helvetica" },
   coverPage: { paddingTop: 90, paddingHorizontal: 56, fontFamily: "Helvetica" },
   row: { flexDirection: "row" },
-  brandRow: { flexDirection: "row", alignItems: "center", marginBottom: 36 },
-  brandName: { fontSize: 13, fontWeight: 700, color: COLOR.textPrimary },
-  brandSub: { fontSize: 7, color: COLOR.textMuted, letterSpacing: 1, textTransform: "uppercase", marginTop: 2 },
+  brandRow: { flexDirection: "column", alignItems: "flex-start", marginBottom: 36 },
+  brandLogo: { width: 132, height: 36, marginBottom: 4 },
+  brandSub: { fontSize: 7, color: COLOR.textMuted, letterSpacing: 1, textTransform: "uppercase" },
   kicker: { fontSize: 10, fontWeight: 700, color: COLOR.blue, letterSpacing: 1, textTransform: "uppercase", marginBottom: 10 },
   coverTitle: { fontSize: 28, fontWeight: 700, color: COLOR.textPrimary, marginBottom: 14, lineHeight: 1.25 },
   coverMeta: { fontSize: 10, color: COLOR.textSecondary },
@@ -246,7 +247,7 @@ const s = StyleSheet.create({
 function Footer({ idea, pageLabel }) {
   return (
     <View style={s.footer} fixed>
-      <Text>Groundly &middot; {idea}</Text>
+      <Text>Tekharyn &middot; {idea}</Text>
       {/* Plain JS template literal, not JSX text -- "&middot;" here would
           print literally instead of decoding to a bullet, unlike the
           JSX-text "&middot;" uses elsewhere in this file. */}
@@ -255,28 +256,11 @@ function Footer({ idea, pageLabel }) {
   );
 }
 
-function GroundlyMark({ size = 22 }) {
-  // Vector redraw of the app's own hexagon+ring "G" mark using react-pdf's
-  // Svg primitives (the live app's version is hand-drawn DOM SVG with a
-  // gradient stroke + dasharray ring, not reusable here directly, but the
-  // same shapes/geometry).
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" style={{ marginRight: 8 }}>
-      <Circle cx={12} cy={12} r={10.5} stroke={COLOR.blue} strokeWidth={1.4} fill="none" />
-      <Circle cx={12} cy={12} r={6.2} stroke={COLOR.purple} strokeWidth={1.6} fill="none" />
-      <Line x1={12.5} y1={12} x2={18} y2={12} stroke={COLOR.purple} strokeWidth={1.6} />
-    </Svg>
-  );
-}
-
 function BrandRow() {
   return (
     <View style={s.brandRow}>
-      <GroundlyMark />
-      <View>
-        <Text style={s.brandName}>Groundly</Text>
-        <Text style={s.brandSub}>AI Analysis Platform</Text>
-      </View>
+      <Image src={TekharynLogo} style={s.brandLogo} />
+      <Text style={s.brandSub}>AI Analysis Platform</Text>
     </View>
   );
 }
@@ -702,7 +686,7 @@ export function ReportPdfDocument({ report, idea, title, today, frameworkOrder }
   const present = frameworkOrder.filter((item) => report.results?.[item.key]);
 
   return (
-    <Document title={`Groundly Analysis - ${idea || title}`} author="Groundly">
+    <Document title={`Tekharyn Analysis - ${idea || title}`} author="Tekharyn">
       <CoverPage idea={idea} title={title} today={today} frameworkCount={present.length} />
       <ExecutiveSummaryPage report={report} stats={stats} idea={idea} />
       {present.map((item) => {
