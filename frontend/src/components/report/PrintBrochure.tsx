@@ -275,7 +275,7 @@ function CoverAndSummarySpread({ report, idea, title, date }: PrintBrochureProps
             {report.geography && (
               <span>
                 {report.geography}
-                {report.geography_defaulted ? " (default)" : ""}
+                {report.geography_defaulted ? " (global default)" : " (target market)"}
               </span>
             )}
           </div>
@@ -416,8 +416,25 @@ function SourcesBackCover({ report }: { report: GroundlyReport }) {
 
       {(report.directory_status || report.rag_status) && (
         <p className="print-status-line">
-          {report.directory_status && <span>Directory: {report.directory_status}</span>}
+          {report.directory_status && (
+            <span>
+              {report.directory_status === "found"
+                ? `Mississauga directory: ${report.directory_matches ?? 1} business-name search match`
+                : report.directory_status === "sector_context"
+                  ? report.directory_name_search_attempted
+                    ? `Mississauga directory: no business-name match; ${report.directory_total_sector ?? report.directory_matches ?? 0} related sector records (not confirmed competitors)`
+                    : `Mississauga directory: ${report.directory_total_sector ?? report.directory_matches ?? 0} related sector records (not confirmed competitors; no name search attempted)`
+                  : report.directory_name_search_attempted
+                    ? "Mississauga directory: no matching records returned"
+                    : "Mississauga directory: no related sector records returned"}
+            </span>
+          )}
           {report.rag_status && <span>Retrieval: {report.rag_status}</span>}
+        </p>
+      )}
+      {report.geography && (
+        <p className="print-methodology-note">
+          Target scope: {report.geography}{report.geography_defaulted ? " (global default)" : " (user-selected market)"}. The selected geography guides analysis queries; source coverage and geographic specificity vary, and this is not an exhaustive census of that market.
         </p>
       )}
 

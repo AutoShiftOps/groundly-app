@@ -114,14 +114,12 @@ class AnalysisResponse(BaseModel):
     results: dict
     verification: dict
     business_metrics: dict  # Phase 2 of docs/BUSINESS_METRICS_SPEC.md; keys: market_size, competitive_pressure, customer_segment, business_model_fit, risk_flags -- each a dict or None
-    # Real City of Mississauga open-data business-directory lookup
-    # (agents/mississauga_data.py) -- None whenever the geography doesn't
-    # qualify (Mississauga/GTA/Ontario) and the feature never ran at all;
-    # the frontend renders its directory badge only when directory_status
-    # is non-None.
+    # Real City of Mississauga open-data lookup. None whenever the
+    # country-qualified target is not Mississauga, Ontario, Canada.
     directory_status: str | None = None  # "found" | "sector_context" | "not_found" | None
     directory_matches: int | None = None
     directory_exact_match: bool | None = None
+    directory_name_search_attempted: bool | None = None
     directory_total_sector: int | None = None
     # Whole-report retrieval-health summary: "grounded" if at least one
     # framework ended up with a real citation (vector-matched or
@@ -129,13 +127,9 @@ class AnalysisResponse(BaseModel):
     # from the same citations the frontend itself sees, not a separate
     # guess.
     rag_status: str | None = None
-    # The geography actually used for retrieval/directory lookup --
-    # always present (never None), since analyze() always resolves one
-    # even when the request sent none. geography_defaulted is true when
-    # the request itself had no geography and this server-side default
-    # was applied, so the frontend can show *why* directory data appears
-    # even though the user never typed a geography.
-    geography: str = "Mississauga, ON, Canada"
+    # The normalized scope actually used. Blank geography is a global scan;
+    # a specific place must be qualified by a recognized country.
+    geography: str = "Global"
     geography_defaulted: bool = False
     # unify/3-gemini: "gemini" | "openai" | "mixed" across every
     # framework actually requested, computed from each framework's own
@@ -165,6 +159,10 @@ def _validation_error(req: AnalysisRequest) -> JSONResponse | None:
             # surface the real message instead of falling back to a
             # generic one.
             return JSONResponse(status_code=400, content={"error": str(exc)})
+    try:
+        mississauga_data.normalize_geography(req.geography)
+    except mississauga_data.GeographyError as exc:
+        return JSONResponse(status_code=400, content={"error": str(exc)})
     return None
 
 
@@ -174,9 +172,9 @@ async def _run_analysis(
     """The whole analysis, shared by /analyze and /analyze/stream so both
     produce the identical report. `progress`, when given, is told about
     each step only once that step has really finished."""
-    # server.ts's own default when the frontend sends no geography at all.
+    # Blank geography is an explicit global scan, not a hidden local default.
     geography_defaulted = not (req.geography and req.geography.strip())
-    resolved_geography = req.geography.strip() if not geography_defaulted else "Mississauga, ON, Canada"
+    resolved_geography = mississauga_data.normalize_geography(req.geography) or "Global"
 
     # TAM's market-category classification starts right away, alongside
     # the directory lookup and the other frameworks' retrieval -- only
@@ -194,11 +192,9 @@ async def _run_analysis(
 
     reading_task = asyncio.create_task(finish_reading())
 
-    # Step 1 (matches the AI Studio source this was ported from): check
-    # the real Mississauga Business Directory BEFORE any web-retrieval
-    # fallback, and only for a Mississauga/GTA/Ontario geography -- a
-    # Mississauga-specific open-data lookup is meaningless context for
-    # a business based somewhere else.
+    # Local municipal data is only relevant for the explicitly qualified
+    # Mississauga, Ontario, Canada target. Never infer this from GTA,
+    # Ontario alone, or an unqualified/similarly named place.
     directory_result = None
     if mississauga_data.is_mississauga_scope(resolved_geography):
         directory_result = await mississauga_data.query_directory(
@@ -272,6 +268,7 @@ async def _run_analysis(
         directory_status=directory_result["status"] if directory_result else None,
         directory_matches=directory_result["matched_count"] if directory_result else None,
         directory_exact_match=directory_result["exact_match"] if directory_result else None,
+        directory_name_search_attempted=directory_result.get("name_search_attempted", False) if directory_result else None,
         directory_total_sector=directory_result["total_sector_count"] if directory_result else None,
         rag_status=rag_status,
         geography=resolved_geography,

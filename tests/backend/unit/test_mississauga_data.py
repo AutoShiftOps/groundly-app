@@ -12,6 +12,8 @@ from agents.mississauga_data import (
     query_directory,
     sanitize_business_name,
     is_mississauga_scope,
+    normalize_geography,
+    GeographyError,
     infer_sector_keywords,
     build_naics_priority_plan,
     DEFAULT_DIRECTORY_URL,
@@ -28,11 +30,28 @@ def test_sanitize_business_name_keeps_only_alnum_space_ampersand_dot():
     assert sanitize_business_name("  spaced  out  ") == "spaced  out"
 
 
-def test_is_mississauga_scope_matches_city_gta_and_ontario_only():
+def test_geography_normalization_requires_country_for_specific_places_and_supports_global():
+    assert normalize_geography(None) is None
+    assert normalize_geography("  ") is None
+    assert normalize_geography("worldwide") == "Global"
+    assert normalize_geography("Mississauga, ON, CA") == "Mississauga, ON, Canada"
+    assert normalize_geography("Austin, TX, USA") == "Austin, TX, United States"
+    try:
+        normalize_geography("Mississauga")
+    except GeographyError as exc:
+        assert "recognized country" in str(exc)
+    else:
+        raise AssertionError("an unqualified named place must be rejected")
+
+
+def test_is_mississauga_scope_requires_exact_city_and_canada():
     assert is_mississauga_scope("Mississauga, ON, Canada")
-    assert is_mississauga_scope("Greater Toronto Area (GTA)")
-    assert is_mississauga_scope("Ontario")
-    assert not is_mississauga_scope("Austin, TX")
+    assert is_mississauga_scope("Mississauga, Ontario, CA")
+    assert not is_mississauga_scope("Mississauga, Ontario, United States")
+    assert not is_mississauga_scope("GTA, Ontario, Canada")
+    assert not is_mississauga_scope("Ontario, Canada")
+    assert not is_mississauga_scope("Toronto, Ontario, Canada")
+    assert not is_mississauga_scope("Global")
     assert not is_mississauga_scope(None)
     assert not is_mississauga_scope("")
 
@@ -97,6 +116,7 @@ def test_exact_business_name_match_returns_found_status():
 
     assert result["status"] == "found"
     assert result["exact_match"] is True
+    assert result["name_search_attempted"] is True
     assert result["matched_count"] == 1
     assert len(result["citations"]) >= 1
     directory_citation = result["citations"][0]
@@ -132,9 +152,36 @@ def test_unlisted_business_falls_back_to_naics_sector_peers():
 
     assert result["status"] == "sector_context"
     assert result["exact_match"] is False
+    assert result["name_search_attempted"] is True
     assert result["matched_count"] == 1
     assert result["total_sector_count"] == 42
     assert "Mississauga Catering Co" in result["citations"][0]["snippet"]
+    assert "not confirmed direct competitors" in result["citations"][0]["snippet"]
+
+
+def test_idea_mode_sector_context_does_not_claim_a_trade_name_search():
+    def responder(endpoint, params):
+        if endpoint != DEFAULT_DIRECTORY_URL:
+            return _empty_response()
+        if "returnCountOnly" in params:
+            return _json_response({"count": 12})
+        if params.get("where") == "NAICSCode = '722320'":
+            return _json_response({"features": [{"attributes": {
+                "BusinessName": "Sample Mississauga Food Service", "NAICSCode": "722511",
+                "NAICSDescription": "Food Services", "CHArea": "Downtown", "EmplRange": "1-4",
+            }}]})
+        return _empty_response()
+
+    with _patched_client(responder):
+        result = asyncio.run(query_directory(
+            mode="idea", business_name=None, idea="Food delivery", industry=None,
+            geography="Mississauga, Ontario, Canada", data_source_url=None,
+        ))
+
+    assert result["status"] == "sector_context"
+    assert result["name_search_attempted"] is False
+    assert "NO BUSINESS-NAME SEARCH WAS ATTEMPTED" in result["context_snippet"]
+    assert "not confirmed direct competitors" in result["context_snippet"]
 
 
 def test_nothing_found_anywhere_returns_not_found_with_no_fabricated_citation():
@@ -146,6 +193,7 @@ def test_nothing_found_anywhere_returns_not_found_with_no_fabricated_citation():
 
     assert result["status"] == "not_found"
     assert result["matched_count"] == 0
+    assert result["name_search_attempted"] is False
     assert result["citations"] == []
 
 
