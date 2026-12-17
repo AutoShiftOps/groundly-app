@@ -20,31 +20,14 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
   return (
     <header className="no-print sticky top-0 z-30 border-b border-[#4a8fff]/15 bg-[#040814]/95">
       <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Zone 1: Brand wordmark with crisp hexagonal emblem */}
+        {/* Zone 1: Tekharyn brand lockup */}
         <button
           type="button"
           onClick={() => onSelectTab("analyze")}
-          className="inline-flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0"
+          aria-label="Tekharyn home"
+          className="inline-flex items-center whitespace-nowrap shrink-0"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#4a8fff]/45 bg-[#102046] text-[#60a5fa]"
-          >
-            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none">
-              <path
-                d="M10 2L17 6V14L10 18L3 14V6L10 2Z"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              />
-              <path
-                d="M10 6.5V10L13.2 11.8"
-                stroke="#34d399"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-              />
-            </svg>
-          </span>
-          Groundly
+          <img src="/brand/tekharyn-logo-dark.svg" alt="" className="h-7 w-auto" />
         </button>
 
         {/* Zone 2: Clean single-line text navigation links */}

@@ -39,7 +39,7 @@ interface AnalyzeScreenProps {
 
 const PRO_TIPS = [
   "TAM measures total addressable demand; SOM measures what your initial distribution wedge can capture in 3 years.",
-  "Every factual claim in your Groundly report links to a retrieved source or is explicitly flagged for founder validation.",
+  "Every factual claim in your Tekharyn report links to a retrieved source or is explicitly flagged for founder validation.",
   "A specific buyer persona and painful trigger event beat broad horizontal positioning at seed stage.",
   "Porter's Five Forces highlights margin compression risks before you commit engineering cycles.",
 ];
@@ -291,7 +291,7 @@ export function AnalyzeScreen({
         </div>
 
         <p className="mt-2.5 text-center text-[11px] text-slate-500">
-          Your idea is sent to Groundly&apos;s analysis service; saved reports stay in this browser.
+          Your idea is sent to Tekharyn&apos;s analysis service; saved reports stay in this browser.
         </p>
       </div>
     );
@@ -562,7 +562,7 @@ export function AnalyzeScreen({
               {selectedStage === null ? (
                 <>
                   <p className="font-mono text-[11px] text-[#60a5fa]">A five-stage path to a clearer decision</p>
-                  <p className="mt-0.5 text-xs text-slate-300">Select a train car to see what Groundly examines at each stage.</p>
+                  <p className="mt-0.5 text-xs text-slate-300">Select a train car to see what Tekharyn examines at each stage.</p>
                 </>
               ) : (
                 <>

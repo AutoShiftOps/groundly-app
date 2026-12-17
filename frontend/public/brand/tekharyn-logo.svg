@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="176" viewBox="0 0 640 176" role="img" aria-labelledby="title desc">
+  <title id="title">Tekharyn logo</title>
+  <desc id="desc">A geometric T monogram with a rising teal analysis path and lime endpoint, paired with the Tekharyn wordmark.</desc>
+  <g transform="translate(20 20)">
+    <path d="M12 12h112v26H80v82H54V38H12z" fill="#0B172A"/>
+    <path d="M25 88 53 60l15 15 30-30" fill="none" stroke="#00B9C7" stroke-width="12" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M91 37h15v15H91z" fill="#A3E635"/>
+  </g>
+  <text x="186" y="115" fill="#0B172A" font-family="Inter, Manrope, Avenir Next, Arial, sans-serif" font-size="69" font-weight="700" letter-spacing="-1.8">Tekharyn</text>
+</svg>
