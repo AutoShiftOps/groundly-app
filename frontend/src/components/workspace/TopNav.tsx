@@ -19,7 +19,7 @@ const NAV_LINKS: { id: WorkspaceTab; label: string }[] = [
 export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
   return (
     <header className="no-print sticky top-0 z-30 border-b border-[#4a8fff]/15 bg-[#040814]/95">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-3.5 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-8 lg:px-8">
         {/* Zone 1: Tekharyn brand lockup */}
         <button
           type="button"
@@ -33,7 +33,7 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
         {/* Zone 2: Clean single-line text navigation links */}
         <nav
           aria-label="Primary workspace navigation"
-          className="flex items-center gap-5 overflow-x-auto sm:gap-7"
+          className="col-span-2 grid w-full grid-cols-5 items-center gap-x-1 sm:gap-x-2 md:col-span-1 md:flex md:w-auto md:justify-self-center md:gap-x-5 lg:gap-x-7"
         >
           {NAV_LINKS.map((item) => {
             const active = activeTab === item.id;
@@ -42,7 +42,7 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`border-b-2 py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`w-full border-b-2 py-1 text-center text-[11px] font-medium transition-colors whitespace-nowrap sm:text-xs md:w-auto md:text-sm ${
                   active
                     ? "border-[#4a8fff] text-white"
                     : "border-transparent text-slate-400 hover:text-slate-100"
@@ -55,7 +55,7 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
         </nav>
 
         {/* Zone 3: Single primary action */}
-        <div className="shrink-0">
+        <div className="shrink-0 justify-self-end">
           <button
             type="button"
             onClick={onNewAnalysis}
