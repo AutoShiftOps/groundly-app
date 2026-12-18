@@ -21,7 +21,7 @@ import re
 from urllib.parse import urlsplit, urlencode
 
 import httpx
-import pycountry
+from agents.place_index import MISSISSAUGA_PLACE_ID, PlaceResolutionError, resolve_place_text
 
 logger = logging.getLogger(__name__)
 
@@ -71,76 +71,29 @@ def validate_data_source_url(url: str) -> None:
         )
 
 
-_COUNTRY_ALIASES = {
-    "uk": "United Kingdom",
-    "u.k.": "United Kingdom",
-    "usa": "United States",
-    "u.s.": "United States",
-    "u.s.a.": "United States",
-    "united states of america": "United States",
-}
-
-
-def _country_name(value: str) -> str | None:
-    candidate = value.strip().rstrip(".").strip()
-    alias = _COUNTRY_ALIASES.get(candidate.casefold())
-    if alias:
-        return alias
-    try:
-        return pycountry.countries.lookup(candidate).name
-    except LookupError:
-        return None
-
-
 def normalize_geography(geography: str | None) -> str | None:
-    """Return a trimmed, country-qualified geography or None for global.
-
-    A city or region must include an explicit country component. Country
-    names and ISO-3166 alpha-2/alpha-3 codes are accepted. Ambiguous
-    location-only labels fail closed instead of guessing a country.
-    """
-    value = (geography or "").strip()
-    if not value:
-        return None
-    parts = [part.strip() for part in value.split(",") if part.strip()]
-    if not parts:
-        return None
-    if value.casefold() in {"global", "global market", "worldwide"}:
-        return "Global"
-
-    # Try the longest suffix first to support official country names that
-    # contain commas, while preserving preceding city/region components.
-    for suffix_length in range(len(parts), 0, -1):
-        suffix = ", ".join(parts[-suffix_length:])
-        country = _country_name(suffix)
-        if country:
-            location_parts = parts[:-suffix_length]
-            return ", ".join([*location_parts, country])
-
-    raise GeographyError(
-        "Specify a recognized country with the location (for example, “Mississauga, Ontario, Canada” or “Austin, Texas, United States”). Leave it blank for a global scan."
-    )
+    """Return the canonical indexed label, or None for a blank/global request."""
+    try:
+        place = resolve_place_text(geography)
+    except PlaceResolutionError as exc:
+        raise GeographyError(str(exc)) from exc
+    return place["label"] if place else None
 
 
 def country_from_geography(geography: str | None) -> str | None:
-    normalized = normalize_geography(geography)
-    if not normalized or normalized == "Global":
-        return None
-    parts = [part.strip() for part in normalized.split(",")]
-    return _country_name(parts[-1])
+    try:
+        place = resolve_place_text(geography)
+    except PlaceResolutionError as exc:
+        raise GeographyError(str(exc)) from exc
+    return place.get("country") if place and place.get("type") != "global" else None
 
 
 def is_mississauga_scope(geography: str | None) -> bool:
-    normalized = normalize_geography(geography)
-    if not normalized or normalized == "Global":
+    try:
+        place = resolve_place_text(geography)
+    except PlaceResolutionError:
         return False
-    parts = [part.strip().casefold() for part in normalized.split(",")]
-    if _country_name(parts[-1]) != "Canada":
-        return False
-    location_parts = parts[:-1]
-    if not location_parts or location_parts[0] != "mississauga":
-        return False
-    return all(part in {"on", "ontario"} for part in location_parts[1:])
+    return bool(place and str(place.get("id")) == MISSISSAUGA_PLACE_ID)
 
 
 def sanitize_business_name(name: str | None) -> str:

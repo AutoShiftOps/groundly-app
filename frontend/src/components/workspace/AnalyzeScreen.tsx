@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { STAGE_DEFINITIONS } from "../../lib/reportStats";
 import type { StageStatus } from "../../types/groundly";
+import { PlaceCombobox } from "./PlaceCombobox";
 import TrainScene3D from "../three/TrainScene3D";
 
 interface AnalyzeScreenProps {
@@ -26,7 +27,10 @@ interface AnalyzeScreenProps {
   industry: string;
   setIndustry: (val: string) => void;
   geography: string;
-  setGeography: (val: string) => void;
+  selectedPlaceId: string | null;
+  onGeographyTextChange: (val: string) => void;
+  onSelectPlace: (place: import("./PlaceCombobox").Place | null) => void;
+  placeSearchEndpoint: string;
   isRunning: boolean;
   progress: number;
   activeStageIndex: number;
@@ -67,7 +71,10 @@ export function AnalyzeScreen({
   industry,
   setIndustry,
   geography,
-  setGeography,
+  selectedPlaceId,
+  onGeographyTextChange,
+  onSelectPlace,
+  placeSearchEndpoint,
   isRunning,
   progress,
   activeStageIndex,
@@ -93,6 +100,7 @@ export function AnalyzeScreen({
   const trimmedLen = idea.trim().length;
   const canLaunch =
     (mode === "business" ? businessName.trim().length >= 2 : trimmedLen >= 12) &&
+    (geography.trim().length === 0 || Boolean(selectedPlaceId)) &&
     !isRunning;
   const pct = Math.min(100, Math.round(progress));
 
@@ -230,7 +238,7 @@ export function AnalyzeScreen({
                   Target geography
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] leading-snug text-slate-300">
-                  {geography.trim() || "Global (default)"}
+                  {geography.trim() || "Global (global default)"}
                 </p>
               </div>
             </div>
@@ -417,19 +425,16 @@ export function AnalyzeScreen({
                 />
               </div>
               <div>
-                <label
-                  htmlFor="geography-input"
-                  className="block text-[11px] font-medium text-slate-400"
-                >
+                <label className="mb-1 block text-[11px] font-medium text-slate-400">
                   Target Geography (Optional · blank = global)
                 </label>
-                <input
-                  id="geography-input"
-                  type="text"
+                <PlaceCombobox
                   value={geography}
-                  onChange={(e) => setGeography(e.target.value)}
-                  placeholder="e.g. Mississauga, Ontario, Canada"
-                  className="mt-1 w-full rounded-lg border border-slate-700/80 bg-[#050a18] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-[#4a8fff] focus:outline-none"
+                  selectedPlaceId={selectedPlaceId}
+                  searchEndpoint={placeSearchEndpoint}
+                  disabled={isRunning}
+                  onChangeText={onGeographyTextChange}
+                  onSelectPlace={onSelectPlace}
                 />
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
                   Leave blank for a worldwide scan. For a specific market, include its country; for example, Mississauga, Ontario, Canada.

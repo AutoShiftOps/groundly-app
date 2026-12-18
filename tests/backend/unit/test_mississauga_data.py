@@ -30,22 +30,23 @@ def test_sanitize_business_name_keeps_only_alnum_space_ampersand_dot():
     assert sanitize_business_name("  spaced  out  ") == "spaced  out"
 
 
-def test_geography_normalization_requires_country_for_specific_places_and_supports_global():
+def test_geography_normalization_returns_canonical_index_labels_and_supports_global():
     assert normalize_geography(None) is None
     assert normalize_geography("  ") is None
     assert normalize_geography("worldwide") == "Global"
-    assert normalize_geography("Mississauga, ON, CA") == "Mississauga, ON, Canada"
-    assert normalize_geography("Austin, TX, USA") == "Austin, TX, United States"
+    assert normalize_geography("Mississauga, ON, CA") == "Mississauga, Ontario, Canada"
+    assert normalize_geography("Austin, TX, USA") == "Austin, Texas, United States"
+    assert normalize_geography("San Diego, CA") == "San Diego, California, United States"
     try:
-        normalize_geography("Mississauga")
+        normalize_geography("CA")
     except GeographyError as exc:
-        assert "recognized country" in str(exc)
+        assert "ambiguous" in str(exc)
     else:
-        raise AssertionError("an unqualified named place must be rejected")
+        raise AssertionError("a standalone country/state abbreviation must be rejected as ambiguous")
 
 
 def test_is_mississauga_scope_requires_exact_city_and_canada():
-    assert is_mississauga_scope("Mississauga, ON, Canada")
+    assert is_mississauga_scope("Mississauga, ON")
     assert is_mississauga_scope("Mississauga, Ontario, CA")
     assert not is_mississauga_scope("Mississauga, Ontario, United States")
     assert not is_mississauga_scope("GTA, Ontario, Canada")
