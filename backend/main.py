@@ -1,11 +1,19 @@
 import os
+from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import analysis
+from routers import analysis, places
+from agents.place_index import warm_place_index
 
-app = FastAPI(title="Groundly API")
+
+@asynccontextmanager
+async def lifespan(_app):
+    warm_place_index()
+    yield
+
+app = FastAPI(title="Groundly API", lifespan=lifespan)
 
 
 def allowed_origins_from_config(raw: str | None) -> list[str]:
@@ -49,6 +57,7 @@ app.add_middleware(
 )
 
 app.include_router(analysis.router, prefix="/api")
+app.include_router(places.router, prefix="/api")
 
 @app.get("/health")
 def health():

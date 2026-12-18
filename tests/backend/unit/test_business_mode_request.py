@@ -33,17 +33,11 @@ def _install_fast_fakes(monkeypatch):
     )
 
 
-def test_idea_only_request_still_works_unchanged(api_client, monkeypatch):
+def test_idea_only_blank_geography_uses_global_scope_and_skips_directory(api_client, monkeypatch):
     _install_fast_fakes(monkeypatch)
-    # No geography supplied -- defaults to "Mississauga, ON, Canada" (see
-    # test_missing_geography_defaults_to_mississauga_on_canada below), so
-    # the directory lookup DOES run by default; this test is only about
-    # the idea-only request shape still working, not about geography
-    # gating, so it just stubs the lookup as not_found.
     monkeypatch.setattr(
         analysis_module.mississauga_data, "query_directory",
-        AsyncMock(return_value={"status": "not_found", "matched_count": 0, "total_sector_count": None,
-                                 "exact_match": False, "context_snippet": "", "citations": []}),
+        AsyncMock(side_effect=AssertionError("global scans must not query the Mississauga directory")),
     )
 
     resp = api_client.post("/api/analyze", json={
@@ -53,7 +47,9 @@ def test_idea_only_request_still_works_unchanged(api_client, monkeypatch):
     })
     assert resp.status_code == 200
     data = resp.json()
-    assert data["directory_status"] == "not_found"
+    assert data["directory_status"] is None
+    assert data["geography"] == "Global"
+    assert data["geography_defaulted"] is True
     assert data["rag_status"] == "grounded"
     assert data["results"]["pestel"]["assumptions"] == ["a1", "a2"]
     assert data["results"]["pestel"]["actions"] == ["ac1", "ac2"]
@@ -79,7 +75,7 @@ def test_business_mode_request_triggers_directory_lookup_with_camelcase_fields(a
         "mode": "business",
         "businessName": "Food Mamba Catering",
         "industry": "Food & Beverage",
-        "geography": "Mississauga, ON, Canada",
+        "geography": "Mississauga, Ontario, Canada",
         "frameworks": ["pestel"],
         "tier": "free",
     })
@@ -88,37 +84,11 @@ def test_business_mode_request_triggers_directory_lookup_with_camelcase_fields(a
 
     assert captured["mode"] == "business"
     assert captured["business_name"] == "Food Mamba Catering"
-    assert captured["geography"] == "Mississauga, ON, Canada"
+    assert captured["geography"] == "Mississauga, Ontario, Canada"
 
     assert data["directory_status"] == "found"
     assert data["directory_matches"] == 1
     assert data["directory_exact_match"] is True
-
-
-def test_missing_geography_defaults_to_mississauga_on_canada(api_client, monkeypatch):
-    _install_fast_fakes(monkeypatch)
-    captured = {}
-
-    async def fake_query_directory(mode, business_name, idea, industry, geography, data_source_url):
-        captured["geography"] = geography
-        return {"status": "not_found", "matched_count": 0, "total_sector_count": None, "exact_match": False,
-                "context_snippet": "", "citations": []}
-
-    monkeypatch.setattr(analysis_module.mississauga_data, "query_directory", fake_query_directory)
-
-    resp = api_client.post("/api/analyze", json={
-        "idea": "a corner store loyalty app",
-        "frameworks": ["pestel"],
-        "tier": "free",
-    })
-    assert resp.status_code == 200
-    assert captured["geography"] == "Mississauga, ON, Canada"
-    data = resp.json()
-    # The frontend shows "<geography> (default)" so a user who never typed
-    # a geography can see why directory data appears at all -- this is
-    # the response contract that powers that badge.
-    assert data["geography"] == "Mississauga, ON, Canada"
-    assert data["geography_defaulted"] is True
 
 
 def test_explicit_geography_is_not_marked_as_defaulted(api_client, monkeypatch):
@@ -134,13 +104,13 @@ def test_explicit_geography_is_not_marked_as_defaulted(api_client, monkeypatch):
 
     resp = api_client.post("/api/analyze", json={
         "idea": "a corner store loyalty app",
-        "geography": "Mississauga, Ontario",
+        "geography": "Mississauga, Ontario, Canada",
         "frameworks": ["pestel"],
         "tier": "free",
     })
     assert resp.status_code == 200
     data = resp.json()
-    assert data["geography"] == "Mississauga, Ontario"
+    assert data["geography"] == "Mississauga, Ontario, Canada"
     assert data["geography_defaulted"] is False
 
 
@@ -168,14 +138,51 @@ def test_non_mississauga_geography_skips_directory_lookup_entirely(api_client, m
     _install_fast_fakes(monkeypatch)
     monkeypatch.setattr(
         analysis_module.mississauga_data, "query_directory",
-        AsyncMock(side_effect=AssertionError("directory lookup must not run for a non-Mississauga/GTA/Ontario geography")),
+        AsyncMock(side_effect=AssertionError("directory lookup must not run for a non-Mississauga, Ontario, Canada target")),
     )
 
     resp = api_client.post("/api/analyze", json={
         "idea": "a corner store loyalty app",
-        "geography": "Austin, TX",
+        "geography": "Austin, TX, United States",
         "frameworks": ["pestel"],
         "tier": "free",
     })
     assert resp.status_code == 200
     assert resp.json()["directory_status"] is None
+
+
+def test_bare_unique_city_is_resolved_to_canonical_place_before_analysis(api_client, monkeypatch):
+    _install_fast_fakes(monkeypatch)
+    directory = AsyncMock(return_value={
+        "status": "not_found", "matched_count": 0, "total_sector_count": None,
+        "exact_match": False, "context_snippet": "", "citations": [],
+    })
+    monkeypatch.setattr(
+        analysis_module.mississauga_data, "query_directory", directory,
+    )
+    resp = api_client.post("/api/analyze", json={
+        "idea": "a corner store loyalty app",
+        "geography": "Mississauga",
+        "frameworks": ["pestel"],
+        "tier": "free",
+    })
+    assert resp.status_code == 200
+    assert resp.json()["geography"] == "Mississauga, Ontario, Canada"
+    assert resp.json()["geography_defaulted"] is False
+    directory.assert_awaited_once()
+
+
+def test_unresolvable_free_text_is_rejected_before_analysis(api_client, monkeypatch):
+    _install_fast_fakes(monkeypatch)
+    monkeypatch.setattr(
+        analysis_module.mississauga_data, "query_directory",
+        AsyncMock(side_effect=AssertionError("invalid geography must be rejected before lookup")),
+    )
+    resp = api_client.post("/api/analyze", json={
+        "idea": "a corner store loyalty app",
+        "geography": "nonsense 84729",
+        "frameworks": ["pestel"],
+        "tier": "free",
+    })
+    assert resp.status_code == 400
+    assert "not uniquely recognized" in resp.json()["error"]

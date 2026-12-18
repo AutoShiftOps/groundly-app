@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { STAGE_DEFINITIONS } from "../../lib/reportStats";
 import type { StageStatus } from "../../types/groundly";
+import { PlaceCombobox } from "./PlaceCombobox";
 import TrainScene3D from "../three/TrainScene3D";
 
 interface AnalyzeScreenProps {
@@ -26,7 +27,10 @@ interface AnalyzeScreenProps {
   industry: string;
   setIndustry: (val: string) => void;
   geography: string;
-  setGeography: (val: string) => void;
+  selectedPlaceId: string | null;
+  onGeographyTextChange: (val: string) => void;
+  onSelectPlace: (place: import("./PlaceCombobox").Place | null) => void;
+  placeSearchEndpoint: string;
   isRunning: boolean;
   progress: number;
   activeStageIndex: number;
@@ -67,7 +71,10 @@ export function AnalyzeScreen({
   industry,
   setIndustry,
   geography,
-  setGeography,
+  selectedPlaceId,
+  onGeographyTextChange,
+  onSelectPlace,
+  placeSearchEndpoint,
   isRunning,
   progress,
   activeStageIndex,
@@ -78,6 +85,7 @@ export function AnalyzeScreen({
 }: AnalyzeScreenProps) {
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
   const [tipIndex, setTipIndex] = useState(0);
+  const [placeSubmitAttempted, setPlaceSubmitAttempted] = useState(false);
   const [wireframeMode, setWireframeMode] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
@@ -94,6 +102,7 @@ export function AnalyzeScreen({
   const canLaunch =
     (mode === "business" ? businessName.trim().length >= 2 : trimmedLen >= 12) &&
     !isRunning;
+  const hasUnselectedPlace = geography.trim().length > 0 && !selectedPlaceId;
   const pct = Math.min(100, Math.round(progress));
 
   if (isRunning) {
@@ -230,7 +239,7 @@ export function AnalyzeScreen({
                   Target geography
                 </p>
                 <p className="mt-0.5 font-mono text-[11px] leading-snug text-slate-300">
-                  {geography.trim() || "Mississauga, ON (default)"}
+                  {geography.trim() || "Global (global default)"}
                 </p>
               </div>
             </div>
@@ -327,6 +336,10 @@ export function AnalyzeScreen({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (hasUnselectedPlace) {
+                setPlaceSubmitAttempted(true);
+                return;
+              }
               if (canLaunch) onLaunch();
             }}
             className="surface-panel mt-5 rounded-2xl p-5"
@@ -417,20 +430,24 @@ export function AnalyzeScreen({
                 />
               </div>
               <div>
-                <label
-                  htmlFor="geography-input"
-                  className="block text-[11px] font-medium text-slate-400"
-                >
-                  Target Geography (Optional)
+                <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                  Target Geography (Optional · blank = global)
                 </label>
-                <input
-                  id="geography-input"
-                  type="text"
+                <PlaceCombobox
                   value={geography}
-                  onChange={(e) => setGeography(e.target.value)}
-                  placeholder="e.g. Mississauga, ON"
-                  className="mt-1 w-full rounded-lg border border-slate-700/80 bg-[#050a18] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-[#4a8fff] focus:outline-none"
+                  selectedPlaceId={selectedPlaceId}
+                  searchEndpoint={placeSearchEndpoint}
+                  disabled={isRunning}
+                  showSelectionError={placeSubmitAttempted}
+                  onChangeText={onGeographyTextChange}
+                  onSelectPlace={onSelectPlace}
                 />
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                  Leave blank for a worldwide scan. For a specific market, include its country; for example, Mississauga, Ontario, Canada.
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                  Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" className="underline hover:text-slate-300">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline hover:text-slate-300">CC BY 4.0</a>.
+                </p>
               </div>
             </div>
 

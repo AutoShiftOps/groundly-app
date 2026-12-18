@@ -386,9 +386,9 @@ export default function ReportView({
             {report.geography && (
               <>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono text-slate-400" title={report.geography_defaulted ? "No geography was entered -- this is the server's default." : undefined}>
+                <span className="font-mono text-slate-400" title={report.geography_defaulted ? "No target geography was entered. This report uses a global market scope; local municipal directories are not queried." : "The target place is country-qualified. Retrieved evidence may still vary by source and availability."}>
                   {report.geography}
-                  {report.geography_defaulted ? " (default)" : ""}
+                  {report.geography_defaulted ? " (global default)" : " (target market)"}
                 </span>
               </>
             )}
@@ -403,12 +403,17 @@ export default function ReportView({
                         ? "text-[#60a5fa]"
                         : "text-[#ffc142]"
                   }`}
+                  title="Mississauga municipal open-data context only. Sector-filtered records are not verified competitors; a business-name search is reported only when one was attempted."
                 >
                   {report.directory_status === "found"
-                    ? `Directory: ${report.directory_matches ?? 1} exact match`
+                    ? `Directory: ${report.directory_matches ?? 1} business-name search match`
                     : report.directory_status === "sector_context"
-                      ? `Directory: Trade name unlisted · ${report.directory_total_sector ?? report.directory_matches ?? 0} sector peers`
-                      : "Directory: Not listed in Mississauga Open Data"}
+                      ? report.directory_name_search_attempted
+                        ? `Directory: No business-name match · ${report.directory_total_sector ?? report.directory_matches ?? 0} related records`
+                        : `Directory: ${report.directory_total_sector ?? report.directory_matches ?? 0} related sector records`
+                      : report.directory_name_search_attempted
+                        ? "Directory: No matching records returned"
+                        : "Directory: No related sector records returned"}
                 </span>
               </>
             )}
@@ -425,6 +430,11 @@ export default function ReportView({
             {title}
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-400">{idea}</p>
+          {report.geography && (
+            <p className="mt-2 max-w-3xl text-[11px] leading-relaxed text-slate-500">
+              The {report.geography_defaulted ? "global default" : "selected target"} guides analysis queries; source coverage varies and is not an exhaustive census of the market.
+            </p>
+          )}
         </div>
 
         <div className="no-print flex shrink-0 items-center gap-2.5">

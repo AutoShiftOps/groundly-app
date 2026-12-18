@@ -21,6 +21,7 @@ import re
 from urllib.parse import urlsplit, urlencode
 
 import httpx
+from agents.place_index import MISSISSAUGA_PLACE_ID, PlaceResolutionError, resolve_place_text
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,10 @@ class DataSourceUrlError(ValueError):
     pass
 
 
+class GeographyError(ValueError):
+    pass
+
+
 def validate_data_source_url(url: str) -> None:
     """Raises DataSourceUrlError if `url` isn't an https:// URL on an
     allowed ArcGIS/Mississauga open-data host. Never raises for None/empty
@@ -66,9 +71,29 @@ def validate_data_source_url(url: str) -> None:
         )
 
 
+def normalize_geography(geography: str | None) -> str | None:
+    """Return the canonical indexed label, or None for a blank/global request."""
+    try:
+        place = resolve_place_text(geography)
+    except PlaceResolutionError as exc:
+        raise GeographyError(str(exc)) from exc
+    return place["label"] if place else None
+
+
+def country_from_geography(geography: str | None) -> str | None:
+    try:
+        place = resolve_place_text(geography)
+    except PlaceResolutionError as exc:
+        raise GeographyError(str(exc)) from exc
+    return place.get("country") if place and place.get("type") != "global" else None
+
+
 def is_mississauga_scope(geography: str | None) -> bool:
-    target = (geography or "").lower()
-    return any(term in target for term in ("mississauga", "gta", "ontario"))
+    try:
+        place = resolve_place_text(geography)
+    except PlaceResolutionError:
+        return False
+    return bool(place and str(place.get("id")) == MISSISSAUGA_PLACE_ID)
 
 
 def sanitize_business_name(name: str | None) -> str:
@@ -138,32 +163,9 @@ def infer_sector_keywords(business_name: str | None, idea: str | None, industry:
 # category, never a bare whole-sector name for either.
 
 
-# Plain substring match against common country names/abbreviations in a
-# geography string -- good enough for "<category> market size <country>
-# USD" search queries; doesn't need to be exhaustive or precise since a
-# wrong-but-plausible country guess still produces a reasonable Tavily
-# query, and the actual geography/scope used ends up labeled in the
-# result's own tier_description (sourced from the search result itself,
-# not from this guess).
-_COUNTRY_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\bcanada\b", re.I), "Canada"),
-    (re.compile(r"\b(united states|usa|u\.s\.a?\.?)\b", re.I), "United States"),
-    (re.compile(r"\b(united kingdom|uk)\b", re.I), "United Kingdom"),
-    (re.compile(r"\baustralia\b", re.I), "Australia"),
-]
-
-
 def infer_country_from_geography(geography: str | None) -> str:
-    text = geography or ""
-    for pattern, country in _COUNTRY_PATTERNS:
-        if pattern.search(text):
-            return country
-    # Ontario/Mississauga/GTA-scoped geographies with no explicit country
-    # string default to Canada (consistent with is_mississauga_scope's
-    # own Mississauga/GTA/Ontario gate).
-    if is_mississauga_scope(text):
-        return "Canada"
-    return "United States"
+    """Return a canonical country or Global; never guess the United States."""
+    return country_from_geography(geography) or "Global"
 
 
 def build_naics_priority_plan(business_name: str | None, idea: str | None, industry: str | None,
@@ -254,13 +256,13 @@ def _format_peer_snippet(exact_match: bool, business_name: str | None, rows: lis
     if exact_match:
         return f"Matched {matched_count} exact record(s) in 2025 Mississauga Business Directory: {preview_text}."
     total_text = (
-        f"{total_sector_count} total registered in Mississauga"
+        f"{total_sector_count} directory records matching the sector filter in Mississauga"
         if total_sector_count and total_sector_count > matched_count
-        else f"{matched_count} sampled peers"
+        else f"{matched_count} sampled sector records"
     )
     return (
-        f"Trade name {business_name or 'venture'!r} is unlisted by DBA name in the 2025 snapshot; "
-        f"retrieved {category_label} peers ({total_text}) including: {preview_text}."
+        f"Related {category_label} records in the 2025 Mississauga directory ({total_text}); "
+        f"these sector matches are not confirmed direct competitors: {preview_text}."
     )
 
 
@@ -359,16 +361,18 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
                            geography: str | None, data_source_url: str | None) -> dict:
     """Real lookup against the City of Mississauga's open-data business
     directory (plus supplementary employment-survey/licensed-eateries
-    datasets). Returns a dict with a `status` of "found" (exact trade-name
-    match), "sector_context" (unlisted by name, real NAICS/keyword peers
-    returned instead), or "not_found" (nothing usable came back) -- never
-    raises; a network failure degrades to "not_found" with empty citations,
+    datasets). Returns a dict with a `status` of "found" (normalized exact
+    business-name match), "sector_context" (sector-filtered records returned;
+    a name search may or may not have been attempted), or "not_found"
+    (nothing usable came back) -- never raises; a network failure degrades
+    to "not_found" with empty citations,
     same defensive pattern as agents/web_retrieval.py.
     """
     is_custom_endpoint = bool(data_source_url)
     endpoint = data_source_url if is_custom_endpoint else DEFAULT_DIRECTORY_URL
 
     clean_name = sanitize_business_name(business_name)
+    name_search_attempted = mode == "business" and bool(clean_name)
     sector_keywords = infer_sector_keywords(business_name, idea, industry)
     naics_plan = build_naics_priority_plan(business_name, idea, industry, sector_keywords)
     is_food_sector = any(k in sector_keywords for k in ("CATER", "FOOD", "RESTAURANT"))
@@ -388,7 +392,18 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
                         where = " AND ".join(f"UPPER(BusinessName) LIKE '%{w}%'" for w in name_words)
                         rows = await _query_rows(client, endpoint, where, _DIRECTORY_OUT_FIELDS)
                     if rows:
-                        exact_match = True
+                        requested_name = " ".join(clean_name.split()).casefold()
+                        exact_rows = [
+                            row for row in rows
+                            if " ".join(sanitize_business_name(row.get("BusinessName")).split()).casefold() == requested_name
+                        ]
+                        if exact_rows:
+                            rows = exact_rows
+                            exact_match = True
+                        else:
+                            # A substring candidate is not an exact match;
+                            # discard it and continue to sector context.
+                            rows = []
 
             if not rows and not is_custom_endpoint and naics_plan["exact_where"]:
                 rows, total_sector_count = (await _query_rows(client, endpoint, naics_plan["exact_where"], _DIRECTORY_OUT_FIELDS),
@@ -410,6 +425,7 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
                     "matched_count": 0,
                     "total_sector_count": None,
                     "exact_match": False,
+                    "name_search_attempted": name_search_attempted,
                     "context_snippet": "\n\n".join(hubs["summaries"]),
                     "citations": hubs["citations"],
                 }
@@ -424,13 +440,20 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
                 )
 
             lines = [_format_row(i, r) for i, r in enumerate(rows)]
-            header = (
-                f"MISSISSAUGA 2025 BUSINESS DIRECTORY EXACT MATCHES ({len(rows)} records):"
-                if exact_match else
-                f"TRADE NAME {business_name or idea or ''!r} WAS NOT LISTED IN THE 2025 MUNICIPAL SNAPSHOT "
-                f"(common for newer entrants, DBAs, online-first operators, or numbered corps). RETRIEVED "
-                f"{naics_plan['category_label'].upper()} PEERS ({len(rows)} sampled out of {total_sector_count or len(rows)} registered):"
-            )
+            if exact_match:
+                header = f"MISSISSAUGA 2025 BUSINESS DIRECTORY EXACT BUSINESS-NAME MATCHES ({len(rows)} records):"
+            elif name_search_attempted:
+                header = (
+                    f"NO EXACT BUSINESS-NAME MATCH FOR {business_name!r} IN THE 2025 MISSISSAUGA DIRECTORY. "
+                    f"RELATED {naics_plan['category_label'].upper()} SECTOR RECORDS FOLLOW "
+                    f"({total_sector_count or len(rows)} matching records; not confirmed direct competitors):"
+                )
+            else:
+                header = (
+                    f"LOCAL SECTOR CONTEXT FROM THE 2025 MISSISSAUGA DIRECTORY. "
+                    f"NO BUSINESS-NAME SEARCH WAS ATTEMPTED. RELATED {naics_plan['category_label'].upper()} "
+                    f"RECORDS FOLLOW ({total_sector_count or len(rows)} matching records; not confirmed direct competitors):"
+                )
             where_used = (
                 f"UPPER(BusinessName) LIKE '%{clean_name.upper()}%'" if exact_match else
                 (naics_plan["exact_where"] or " OR ".join(f"UPPER(NAICSDescription) LIKE '%{kw}%'" for kw in sector_keywords))
@@ -439,7 +462,7 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
                 "source_title": (
                     f"2025 Mississauga Business Directory — Exact Match ({len(rows)} record{'s' if len(rows) != 1 else ''})"
                     if exact_match else
-                    f"2025 Mississauga Business Directory — {naics_plan['category_label']} ({total_sector_count or len(rows)} peers)"
+                    f"2025 Mississauga Business Directory — {naics_plan['category_label']} ({total_sector_count or len(rows)} sector-filtered records)"
                 ),
                 "source_url": _citation_url(endpoint, where_used, _DIRECTORY_OUT_FIELDS),
                 "snippet": _format_peer_snippet(exact_match, business_name or idea, rows, len(rows), total_sector_count, naics_plan["category_label"]),
@@ -452,6 +475,7 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
                 "matched_count": len(rows),
                 "total_sector_count": total_sector_count,
                 "exact_match": exact_match,
+                "name_search_attempted": name_search_attempted,
                 "context_snippet": combined_summary,
                 "citations": [directory_citation, *hubs["citations"]],
             }
@@ -462,6 +486,7 @@ async def query_directory(mode: str, business_name: str | None, idea: str | None
             "matched_count": 0,
             "total_sector_count": None,
             "exact_match": False,
+            "name_search_attempted": name_search_attempted,
             "context_snippet": "",
             "citations": [],
         }

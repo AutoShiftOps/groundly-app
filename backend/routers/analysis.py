@@ -18,6 +18,7 @@ from agents.synthesis import synthesize_business_metrics  # noqa: E402
 from agents.report_qa import answer_report_question  # noqa: E402
 from agents import mississauga_data  # noqa: E402
 from agents import llm_provider  # noqa: E402
+from agents.place_index import PlaceResolutionError, resolve_place_id, resolve_place_text  # noqa: E402
 from routers.progress import StageProgress  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,9 @@ class AnalysisRequest(BaseModel):
     businessName: str | None = None
     industry: str | None = None
     geography: str | None = None
+    # New clients send only this canonical index ID. Legacy clients may still
+    # send `geography`; when both are present the server trusts the ID only.
+    place_id: str | None = None
     # Only an https:// URL on a real City of Mississauga/Esri ArcGIS
     # open-data host is accepted -- validated in analyze() below via
     # agents.mississauga_data.validate_data_source_url(), which raises
@@ -114,14 +118,12 @@ class AnalysisResponse(BaseModel):
     results: dict
     verification: dict
     business_metrics: dict  # Phase 2 of docs/BUSINESS_METRICS_SPEC.md; keys: market_size, competitive_pressure, customer_segment, business_model_fit, risk_flags -- each a dict or None
-    # Real City of Mississauga open-data business-directory lookup
-    # (agents/mississauga_data.py) -- None whenever the geography doesn't
-    # qualify (Mississauga/GTA/Ontario) and the feature never ran at all;
-    # the frontend renders its directory badge only when directory_status
-    # is non-None.
+    # Real City of Mississauga open-data lookup. None whenever the
+    # country-qualified target is not Mississauga, Ontario, Canada.
     directory_status: str | None = None  # "found" | "sector_context" | "not_found" | None
     directory_matches: int | None = None
     directory_exact_match: bool | None = None
+    directory_name_search_attempted: bool | None = None
     directory_total_sector: int | None = None
     # Whole-report retrieval-health summary: "grounded" if at least one
     # framework ended up with a real citation (vector-matched or
@@ -129,13 +131,9 @@ class AnalysisResponse(BaseModel):
     # from the same citations the frontend itself sees, not a separate
     # guess.
     rag_status: str | None = None
-    # The geography actually used for retrieval/directory lookup --
-    # always present (never None), since analyze() always resolves one
-    # even when the request sent none. geography_defaulted is true when
-    # the request itself had no geography and this server-side default
-    # was applied, so the frontend can show *why* directory data appears
-    # even though the user never typed a geography.
-    geography: str = "Mississauga, ON, Canada"
+    # The canonical scope actually used. Blank geography is a global scan;
+    # explicit Global is not marked as defaulted.
+    geography: str = "Global"
     geography_defaulted: bool = False
     # unify/3-gemini: "gemini" | "openai" | "mixed" across every
     # framework actually requested, computed from each framework's own
@@ -165,7 +163,18 @@ def _validation_error(req: AnalysisRequest) -> JSONResponse | None:
             # surface the real message instead of falling back to a
             # generic one.
             return JSONResponse(status_code=400, content={"error": str(exc)})
+    try:
+        _resolve_request_place(req)
+    except PlaceResolutionError as exc:
+        return JSONResponse(status_code=400, content={"error": str(exc)})
     return None
+
+
+def _resolve_request_place(req: AnalysisRequest):
+    """Resolve an ID or legacy string using the checked-in server index."""
+    if req.place_id is not None:
+        return resolve_place_id(req.place_id)
+    return resolve_place_text(req.geography)
 
 
 async def _run_analysis(
@@ -174,9 +183,11 @@ async def _run_analysis(
     """The whole analysis, shared by /analyze and /analyze/stream so both
     produce the identical report. `progress`, when given, is told about
     each step only once that step has really finished."""
-    # server.ts's own default when the frontend sends no geography at all.
-    geography_defaulted = not (req.geography and req.geography.strip())
-    resolved_geography = req.geography.strip() if not geography_defaulted else "Mississauga, ON, Canada"
+    # Blank geography preserves the existing global default. A selected
+    # place ID, including explicit Global, is resolved only by this server.
+    resolved_place = _resolve_request_place(req)
+    geography_defaulted = resolved_place is None
+    resolved_geography = resolved_place["label"] if resolved_place else "Global"
 
     # TAM's market-category classification starts right away, alongside
     # the directory lookup and the other frameworks' retrieval -- only
@@ -194,11 +205,9 @@ async def _run_analysis(
 
     reading_task = asyncio.create_task(finish_reading())
 
-    # Step 1 (matches the AI Studio source this was ported from): check
-    # the real Mississauga Business Directory BEFORE any web-retrieval
-    # fallback, and only for a Mississauga/GTA/Ontario geography -- a
-    # Mississauga-specific open-data lookup is meaningless context for
-    # a business based somewhere else.
+    # Local municipal data is only relevant for the explicitly qualified
+    # Mississauga, Ontario, Canada target. Never infer this from GTA,
+    # Ontario alone, or an unqualified/similarly named place.
     directory_result = None
     if mississauga_data.is_mississauga_scope(resolved_geography):
         directory_result = await mississauga_data.query_directory(
@@ -272,6 +281,7 @@ async def _run_analysis(
         directory_status=directory_result["status"] if directory_result else None,
         directory_matches=directory_result["matched_count"] if directory_result else None,
         directory_exact_match=directory_result["exact_match"] if directory_result else None,
+        directory_name_search_attempted=directory_result.get("name_search_attempted", False) if directory_result else None,
         directory_total_sector=directory_result["total_sector_count"] if directory_result else None,
         rag_status=rag_status,
         geography=resolved_geography,
