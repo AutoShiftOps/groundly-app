@@ -26,6 +26,7 @@ from routers import analysis
         ("Charlottetown, PE", "Charlottetown, Prince Edward Island, Canada"),
         ("Mississauga", "Mississauga, Ontario, Canada"),
         ("Mississauga, ON", "Mississauga, Ontario, Canada"),
+        ("Mississauga, CA", "Mississauga, Ontario, Canada"),
         ("Mississauga, Ontario, Canada", "Mississauga, Ontario, Canada"),
         ("Toronto, ON", "Toronto, Ontario, Canada"),
         ("Austin, TX", "Austin, Texas, United States"),
@@ -73,6 +74,25 @@ def test_search_returns_public_records_and_ranks_mississauga_for_prefix():
     }
     assert all(set(p) == {"id", "label", "type", "country", "country_code", "admin1_code"} for p in result)
     assert len(search_places("missi", 8)) <= 8
+
+
+def test_search_uses_city_names_instead_of_parent_regions_or_noisy_alternate_names():
+    ca = search_places("ca", 8)
+    assert [place["label"] for place in ca[:2]] == ["California, United States", "Canada"]
+
+    missi = search_places("missi", 8)
+    assert missi[0]["id"] == MISSISSAUGA_PLACE_ID
+    assert all("Mississippi" not in place["label"] or place["label"].startswith("Mississippi") for place in missi)
+
+    mississippi = search_places("mississippi", 8)
+    assert mississippi[0]["label"] == "Mississippi, United States"
+    assert any(place["label"] == "Mississippi Mills, Ontario, Canada" for place in mississippi)
+
+    paris = search_places("par", 8)
+    assert paris[0]["label"] == "Paris, Île-de-France, France"
+
+    mont = search_places("mont", 8)
+    assert all(place["label"] not in {"Austin, Texas, United States", "Sahiwal, Punjab, Pakistan"} for place in mont)
 
 
 def test_server_resolves_id_not_client_metadata_and_rejects_unknown_ids():

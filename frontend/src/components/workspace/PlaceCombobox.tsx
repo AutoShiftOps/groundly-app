@@ -15,6 +15,7 @@ export interface PlaceComboboxProps {
   selectedPlaceId: string | null;
   searchEndpoint: string;
   disabled?: boolean;
+  showSelectionError?: boolean;
   onChangeText: (text: string) => void;
   onSelectPlace: (place: Place | null) => void;
 }
@@ -33,6 +34,7 @@ export function PlaceCombobox({
   selectedPlaceId,
   searchEndpoint,
   disabled = false,
+  showSelectionError = false,
   onChangeText,
   onSelectPlace,
 }: PlaceComboboxProps) {
@@ -111,7 +113,7 @@ export function PlaceCombobox({
     }
   };
 
-  const showInstruction = value.trim().length > 0 && !selectedPlaceId;
+  const showInstruction = showSelectionError && value.trim().length > 0 && !selectedPlaceId;
 
   return (
     <div className="relative w-full min-w-0">

@@ -4,11 +4,11 @@ Tekharyn’s place autocomplete uses a checked-in, compressed GeoNames index. Th
 
 ## Attribution and license
 
-Place data is from [GeoNames](https://www.geonames.org/) and is licensed under [Creative Commons Attribution 4.0](https://www.geonames.org/export/). GeoNames requests attribution with a link or other reference. The export README says the data is provided as-is without guarantees of accuracy, timeliness, or completeness. The generated index stores source-file SHA-256 checksums and retrieval date in its metadata.
+Place data is from [GeoNames](https://www.geonames.org/) and is licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). GeoNames requests attribution with a link or other reference; the autocomplete form displays this attribution beside the location field. See the [GeoNames export terms](https://www.geonames.org/export/) for source details. The export README says the data is provided as-is without guarantees of accuracy, timeliness, or completeness. The generated index stores source-file SHA-256 checksums and retrieval date in its metadata.
 
 ## Included coverage
 
-The index includes populated Canadian places with population at least 1,000 and worldwide populated places with population at least 15,000. It also includes GeoNames country and first-level administrative-region records. City alternate names are drawn from the short alternate-name field in the GeoNames city dump and limited to five ASCII strings per city.
+The index includes populated Canadian places with population at least 1,000 and worldwide populated places with population at least 15,000. It also includes GeoNames country and first-level administrative-region records. Up to five ASCII alternate names per city are retained from the source dump, but autocomplete matches city suggestions against canonical names, ASCII names, and full display labels only. It excludes city alternate names and parent-region names from city matching because source alternates can be noisy and region names should return the region itself rather than every city in it.
 
 Small non-Canadian cities and localities may not be present. Bare-name fallback resolution is considered unique only within this documented index. Ambiguous abbreviations are rejected unless city context resolves them. For example, `San Diego, CA` resolves to California, while standalone `CA` is ambiguous between Canada and California.
 

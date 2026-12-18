@@ -85,6 +85,7 @@ export function AnalyzeScreen({
 }: AnalyzeScreenProps) {
   const [selectedStage, setSelectedStage] = useState<number | null>(null);
   const [tipIndex, setTipIndex] = useState(0);
+  const [placeSubmitAttempted, setPlaceSubmitAttempted] = useState(false);
   const [wireframeMode, setWireframeMode] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
@@ -100,8 +101,8 @@ export function AnalyzeScreen({
   const trimmedLen = idea.trim().length;
   const canLaunch =
     (mode === "business" ? businessName.trim().length >= 2 : trimmedLen >= 12) &&
-    (geography.trim().length === 0 || Boolean(selectedPlaceId)) &&
     !isRunning;
+  const hasUnselectedPlace = geography.trim().length > 0 && !selectedPlaceId;
   const pct = Math.min(100, Math.round(progress));
 
   if (isRunning) {
@@ -335,6 +336,10 @@ export function AnalyzeScreen({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (hasUnselectedPlace) {
+                setPlaceSubmitAttempted(true);
+                return;
+              }
               if (canLaunch) onLaunch();
             }}
             className="surface-panel mt-5 rounded-2xl p-5"
@@ -433,11 +438,15 @@ export function AnalyzeScreen({
                   selectedPlaceId={selectedPlaceId}
                   searchEndpoint={placeSearchEndpoint}
                   disabled={isRunning}
+                  showSelectionError={placeSubmitAttempted}
                   onChangeText={onGeographyTextChange}
                   onSelectPlace={onSelectPlace}
                 />
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
                   Leave blank for a worldwide scan. For a specific market, include its country; for example, Mississauga, Ontario, Canada.
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                  Place data: <a href="https://www.geonames.org/" target="_blank" rel="noreferrer" className="underline hover:text-slate-300">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline hover:text-slate-300">CC BY 4.0</a>.
                 </p>
               </div>
             </div>

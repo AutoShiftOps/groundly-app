@@ -56,12 +56,27 @@ def _places() -> list[dict[str, Any]]:
 
 def _make_aliases(place: dict[str, Any]) -> set[str]:
     raw = [place.get("name", ""), place.get("ascii_name", ""), place.get("label", "")]
-    raw.extend(place.get("alternates", []))
-    raw.extend(place.get("aliases", []))
-    if place.get("admin1_name"):
-        raw.append(place["admin1_name"])
-    if place.get("admin1_code"):
-        raw.append(place["admin1_code"])
+    # GeoNames alternate names can be historic, transliterated, or unrelated
+    # to the visible city name. City admin-region names are not city aliases.
+    # Keep city suggestions grounded in their canonical names; region and
+    # country records still expose their own aliases below.
+    if place.get("type") != "city":
+        extra_aliases = place.get("aliases", [])
+        if place.get("type") == "region" and place.get("country_code") not in {"CA", "US"}:
+            # Admin abbreviations are reused across unrelated countries (for
+            # example, "CA" identifies several non-US regions). Keep longer
+            # alternate region names, but only expose short codes for Canada
+            # and US state/province suggestions.
+            extra_aliases = [value for value in extra_aliases if len(_fold(str(value))) > 3]
+        raw.extend(extra_aliases)
+        if place.get("type") != "global":
+            raw.extend(place.get("alternates", []))
+        if place.get("admin1_name"):
+            raw.append(place["admin1_name"])
+        if place.get("admin1_code") and (
+            place.get("type") != "region" or place.get("country_code") in {"CA", "US"}
+        ):
+            raw.append(place["admin1_code"])
     aliases = set()
     for value in raw:
         if value:
@@ -149,12 +164,28 @@ def search_places(query: str, limit: int = 8) -> list[dict[str, Any]]:
         if not alias.startswith(normalized):
             continue
         place_id = str(place["id"])
-        exact = 0 if normalized in _place_aliases(place) or _fold(place.get("label", "")) == normalized else 1
+        canonical_name = _fold(place.get("name", ""))
+        canonical_label = _fold(place.get("label", ""))
+        canonical_exact = normalized in {canonical_name, canonical_label}
+        canonical_prefix = canonical_name.startswith(normalized) or canonical_label.startswith(normalized)
+        alias_exact = normalized in _place_aliases(place)
+        if canonical_exact:
+            match_class = 0
+        elif len(normalized) == 2 and alias_exact and place.get("type") in {"region", "country"}:
+            match_class = 1
+        elif place.get("type") == "city" and canonical_prefix:
+            match_class = 2
+        elif place.get("type") in {"region", "country", "global"} and canonical_prefix:
+            match_class = 3
+        elif alias_exact:
+            match_class = 4
+        else:
+            match_class = 5
         kind_order = {"city": 0, "region": 1, "country": 2, "global": 3}.get(place.get("type"), 4)
         # Typing the explicit global name puts the global choice first.
         if place.get("type") == "global" and normalized in {"global", "global market", "worldwide"}:
             kind_order = -1
-        score = (exact, kind_order, -int(place.get("population", 0)), _fold(place.get("label", "")), str(place["id"]))
+        score = (match_class, kind_order, -int(place.get("population", 0)), canonical_label, str(place["id"]))
         previous = best_by_id.get(place_id)
         if previous is None or score < previous[0]:
             best_by_id[place_id] = (score, place)

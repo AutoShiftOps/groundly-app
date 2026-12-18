@@ -34,12 +34,27 @@ test("placeDescription includes the capitalized type and country", () => {
   assert.equal(placeDescription({ ...place, type: "global", country: null }), "Global");
 });
 
-test("SSR exposes the accessible combobox and unselected-place instruction", () => {
+test("SSR hides the unselected-place alert while the user is still typing", () => {
   const html = renderToStaticMarkup(
     React.createElement(PlaceCombobox, {
       value: "Par",
       selectedPlaceId: null,
       searchEndpoint: "https://api.example.test/places/search",
+      onChangeText: () => {},
+      onSelectPlace: () => {},
+    }),
+  );
+  assert.match(html, /role="combobox"/);
+  assert.doesNotMatch(html, /role="alert"/);
+});
+
+test("SSR exposes the unselected-place alert after a submit attempt", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(PlaceCombobox, {
+      value: "Par",
+      selectedPlaceId: null,
+      searchEndpoint: "https://api.example.test/places/search",
+      showSelectionError: true,
       onChangeText: () => {},
       onSelectPlace: () => {},
     }),
@@ -53,7 +68,7 @@ test("SSR exposes the accessible combobox and unselected-place instruction", () 
   assert.match(html, /w-full min-w-0/);
 });
 
-test("selected place suppresses the unselected-place instruction", () => {
+test("selected place suppresses the unselected-place alert", () => {
   const html = renderToStaticMarkup(
     React.createElement(PlaceCombobox, {
       value: "Paris, France",
@@ -63,5 +78,5 @@ test("selected place suppresses the unselected-place instruction", () => {
       onSelectPlace: () => {},
     }),
   );
-  assert.doesNotMatch(html, /Choose a place from the list/);
+  assert.doesNotMatch(html, /Choose a suggested place or leave the field blank/);
 });
