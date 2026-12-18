@@ -21,7 +21,7 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.8-flash
       - key: ALLOWED_ORIGINS
-        value: https://groundly.autoshiftops.com
+        value: https://tekharyn.autoshiftops.com
 
 # Note: database is hosted on Supabase (not Render Postgres), because Render's
 # free Postgres tier hard-deletes data after 30 days + 14-day grace period.
