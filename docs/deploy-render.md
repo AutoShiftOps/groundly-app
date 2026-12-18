@@ -11,7 +11,7 @@
 ## Environment Variables (Render dashboard -> Service -> Environment)
 - `OPENAI_API_KEY` = your LLM API key
 - `DATABASE_URL` = auto-populated from linked Render Postgres, or your own connection string
-- `ALLOWED_ORIGIN` = your Vercel frontend URL (update CORS in main.py to use this instead of "*")
+- `ALLOWED_ORIGINS` = comma-separated exact frontend origins (production: `https://tekharyn.autoshiftops.com`; add any approved preview origins explicitly). Wildcards and URL paths are rejected.
 
 ## Manual deploy (without Blueprint)
 1. New -> Web Service -> connect repo.

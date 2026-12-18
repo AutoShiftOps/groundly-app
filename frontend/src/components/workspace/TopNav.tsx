@@ -87,7 +87,7 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
       ref={headerRef}
       className="no-print sticky top-0 z-30 border-b border-[#4a8fff]/15 bg-[#040814]/95"
     >
-      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8 md:gap-8">
+      <div className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:justify-normal md:gap-6">
         <button
           type="button"
           onClick={() => {
@@ -96,19 +96,19 @@ export function TopNav({ activeTab, onSelectTab, onNewAnalysis }: TopNavProps) {
           }}
           aria-label="Tekharyn home"
           title="Tekharyn"
-          className="inline-flex min-w-0 shrink items-center whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa]"
+          className="inline-flex min-w-0 shrink items-center whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60a5fa] md:justify-self-start"
         >
           <img src="/brand/tekharyn-logo-dark.svg" alt="" className="h-10 w-auto max-w-[150px] md:h-11 md:max-w-[170px]" />
         </button>
 
         <nav
           aria-label="Primary workspace navigation"
-          className="hidden items-center gap-5 md:flex md:gap-7"
+          className="hidden items-center gap-5 md:flex md:justify-self-center md:gap-5 lg:gap-7"
         >
           <NavigationLinks activeTab={activeTab} onSelectTab={onSelectTab} />
         </nav>
 
-        <div className="ml-auto hidden shrink-0 md:block">
+        <div className="ml-auto hidden shrink-0 md:ml-0 md:block md:justify-self-end">
           <button
             type="button"
             onClick={onNewAnalysis}

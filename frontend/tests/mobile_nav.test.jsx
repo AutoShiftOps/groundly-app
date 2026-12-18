@@ -25,5 +25,11 @@ check("mobile menu panel starts hidden until opened", /id="mobile-primary-naviga
 check("mobile menu panel contains all five workspace links", ["Analyze", "Projects", "Insights", "Market", "Reports"].every((label) => mobilePanel.includes(`>${label}</button>`)));
 check("active mobile link exposes its current-page state", /aria-current="page"[^>]*>Projects<\/button>/.test(mobilePanel));
 check("desktop navigation remains hidden below md and shown from md", /hidden[^>]*md:flex/.test(html));
+check(
+  "desktop header reserves symmetric side columns and centers the primary navigation",
+  /md:grid-cols-\[minmax\(0,1fr\)_auto_minmax\(0,1fr\)\]/.test(html) &&
+    /md:justify-self-center/.test(html) &&
+    /md:justify-self-end/.test(html),
+);
 
 finish("Mobile navigation SSR");

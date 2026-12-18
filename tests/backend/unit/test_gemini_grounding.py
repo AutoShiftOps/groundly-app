@@ -7,6 +7,9 @@
 # mocked; no real call.
 from unittest.mock import AsyncMock
 import asyncio
+import ipaddress
+
+import pytest
 
 from agents import config, web_retrieval
 
@@ -165,6 +168,11 @@ def _mock_http(monkeypatch, handler):
     transport = httpx.MockTransport(handler)
     real_client = httpx.AsyncClient
     monkeypatch.setattr(web_retrieval.httpx, "AsyncClient", lambda **kw: real_client(transport=transport, **kw))
+    monkeypatch.setattr(
+        web_retrieval,
+        "_resolve_host_addresses",
+        AsyncMock(return_value=[ipaddress.ip_address("93.184.216.34")]),
+    )
 
 
 def _ingest_spy(monkeypatch):
@@ -217,7 +225,7 @@ def test_a_real_grounding_title_is_kept_over_the_page_title(monkeypatch):
         AsyncMock(return_value=[(_REDIRECT, "Self-Employment in Texas, 2024 Annual Review")]),
     )
     _mock_http(monkeypatch, lambda request: (
-        httpx.Response(302, headers={"Location": "https://example.org/review"})
+        httpx.Response(302, headers={"Location": "https://researchsource.net/review"})
         if request.url.host == "vertexaisearch.cloud.google.com"
         else httpx.Response(200, html="<title>Home | Example</title><p>Real text.</p>")
     ))
@@ -226,7 +234,7 @@ def test_a_real_grounding_title_is_kept_over_the_page_title(monkeypatch):
     asyncio.run(web_retrieval.search_and_ingest_gemini_grounding("q", "tam"))
 
     assert calls[0]["title"] == "Self-Employment in Texas, 2024 Annual Review"
-    assert calls[0]["url"] == "https://example.org/review"
+    assert calls[0]["url"] == "https://researchsource.net/review"
 
 
 def test_a_page_that_never_leaves_googles_redirect_is_skipped(monkeypatch):
@@ -246,3 +254,76 @@ def test_a_page_that_never_leaves_googles_redirect_is_skipped(monkeypatch):
 
     assert result == {"total_chunks": 0, "urls_ingested": []}
     assert calls == []
+
+
+def test_page_fetch_rejects_non_http_private_and_credentialed_urls():
+    for url in (
+        "file:///etc/passwd",
+        "http://127.0.0.1/admin",
+        "http://[::1]/admin",
+        "https://user:pass@public-source.net/article",
+    ):
+        with pytest.raises(ValueError):
+            web_retrieval._validated_fetch_url(url)
+
+
+def test_grounding_rejects_public_host_that_resolves_to_private_ip(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "fake-key-for-test")
+    monkeypatch.setattr(
+        web_retrieval.llm_provider,
+        "google_search_grounding_urls",
+        AsyncMock(return_value=[("https://researchsource.net/article", "Research")]),
+    )
+    requests = []
+    _mock_http(monkeypatch, lambda request: requests.append(request) or httpx.Response(200, text="should not be fetched"))
+    monkeypatch.setattr(
+        web_retrieval,
+        "_resolve_host_addresses",
+        AsyncMock(return_value=[ipaddress.ip_address("10.2.3.4")]),
+    )
+    calls = _ingest_spy(monkeypatch)
+
+    result = asyncio.run(web_retrieval.search_and_ingest_gemini_grounding("q", "tam"))
+
+    assert result == {"total_chunks": 0, "urls_ingested": []}
+    assert requests == []
+    assert calls == []
+
+
+def test_redirect_to_private_ip_is_rejected_before_second_request(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "fake-key-for-test")
+    monkeypatch.setattr(
+        web_retrieval.llm_provider,
+        "google_search_grounding_urls",
+        AsyncMock(return_value=[(_REDIRECT, "Research")]),
+    )
+    requests = []
+
+    def handler(request):
+        requests.append(str(request.url))
+        return httpx.Response(302, headers={"Location": "http://127.0.0.1/internal"})
+
+    _mock_http(monkeypatch, handler)
+    calls = _ingest_spy(monkeypatch)
+
+    result = asyncio.run(web_retrieval.search_and_ingest_gemini_grounding("q", "tam"))
+
+    assert result == {"total_chunks": 0, "urls_ingested": []}
+    assert requests == [_REDIRECT]
+    assert calls == []
+
+
+def test_page_fetch_enforces_response_size_limit(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(web_retrieval, "_MAX_PAGE_FETCH_BYTES", 12)
+    _mock_http(monkeypatch, lambda request: httpx.Response(200, text="x" * 13))
+
+    with pytest.raises(ValueError, match="response-size limit"):
+        asyncio.run(web_retrieval._fetch_page("https://researchsource.net/article"))

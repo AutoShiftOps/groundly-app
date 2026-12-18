@@ -4,6 +4,10 @@
 # and _ask_schema()'s shape. The actual grounded-vs-not LLM behavior is
 # covered by real-call verification (see the issue's closing comment),
 # same as every other framework in this project.
+import asyncio
+from unittest.mock import AsyncMock
+
+from agents import report_qa
 from agents.report_qa import _usable, _ask_schema
 
 
@@ -36,3 +40,58 @@ def test_ask_schema_enum_matches_frameworks_needed():
 def test_ask_schema_requires_answer_grounded_sources():
     schema = _ask_schema(["swot"])
     assert schema["required"] == ["answer", "grounded", "sources"]
+
+
+def test_sparse_citation_indexes_resolve_by_identity_not_array_position(monkeypatch):
+    parsed = {
+        "answer": "The market claim is sourced.",
+        "grounded": True,
+        "sources": [{"framework": "tam", "citation_index": 3}],
+    }
+    completion = AsyncMock(return_value=(parsed, "openai"))
+    monkeypatch.setattr(report_qa.llm_provider, "structured_completion", completion)
+    results = {
+        "tam": {
+            "text": "The report references [1] and [3].",
+            "citations": [
+                {"index": 1, "source_title": "First", "source_url": "https://first.example"},
+                {"index": 3, "source_title": "Third", "source_url": "https://third.example"},
+            ],
+        },
+    }
+
+    response = asyncio.run(report_qa.answer_report_question("idea", results, ["tam"], "Which source?"))
+
+    assert response["sources"] == [{
+        "framework": "tam",
+        "citation_index": 3,
+        "source_title": "Third",
+        "source_url": "https://third.example",
+    }]
+
+
+def test_unknown_sparse_citation_index_does_not_fall_through_to_another_source(monkeypatch):
+    parsed = {
+        "answer": "The source is uncertain.",
+        "grounded": True,
+        "sources": [{"framework": "tam", "citation_index": 2}],
+    }
+    monkeypatch.setattr(report_qa.llm_provider, "structured_completion", AsyncMock(return_value=(parsed, "openai")))
+    results = {
+        "tam": {
+            "text": "The report references [1] and [3].",
+            "citations": [
+                {"index": 1, "source_title": "First", "source_url": "https://first.example"},
+                {"index": 3, "source_title": "Third", "source_url": "https://third.example"},
+            ],
+        },
+    }
+
+    response = asyncio.run(report_qa.answer_report_question("idea", results, ["tam"], "Which source?"))
+
+    assert response["sources"] == [{
+        "framework": "tam",
+        "citation_index": None,
+        "source_title": None,
+        "source_url": None,
+    }]
