@@ -18,6 +18,7 @@ from agents.synthesis import synthesize_business_metrics  # noqa: E402
 from agents.report_qa import answer_report_question  # noqa: E402
 from agents import mississauga_data  # noqa: E402
 from agents import llm_provider  # noqa: E402
+from agents.place_index import PlaceResolutionError, resolve_place_id, resolve_place_text  # noqa: E402
 from routers.progress import StageProgress  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,9 @@ class AnalysisRequest(BaseModel):
     businessName: str | None = None
     industry: str | None = None
     geography: str | None = None
+    # New clients send only this canonical index ID. Legacy clients may still
+    # send `geography`; when both are present the server trusts the ID only.
+    place_id: str | None = None
     # Only an https:// URL on a real City of Mississauga/Esri ArcGIS
     # open-data host is accepted -- validated in analyze() below via
     # agents.mississauga_data.validate_data_source_url(), which raises
@@ -127,8 +131,8 @@ class AnalysisResponse(BaseModel):
     # from the same citations the frontend itself sees, not a separate
     # guess.
     rag_status: str | None = None
-    # The normalized scope actually used. Blank geography is a global scan;
-    # a specific place must be qualified by a recognized country.
+    # The canonical scope actually used. Blank geography is a global scan;
+    # explicit Global is not marked as defaulted.
     geography: str = "Global"
     geography_defaulted: bool = False
     # unify/3-gemini: "gemini" | "openai" | "mixed" across every
@@ -160,10 +164,17 @@ def _validation_error(req: AnalysisRequest) -> JSONResponse | None:
             # generic one.
             return JSONResponse(status_code=400, content={"error": str(exc)})
     try:
-        mississauga_data.normalize_geography(req.geography)
-    except mississauga_data.GeographyError as exc:
+        _resolve_request_place(req)
+    except PlaceResolutionError as exc:
         return JSONResponse(status_code=400, content={"error": str(exc)})
     return None
+
+
+def _resolve_request_place(req: AnalysisRequest):
+    """Resolve an ID or legacy string using the checked-in server index."""
+    if req.place_id is not None:
+        return resolve_place_id(req.place_id)
+    return resolve_place_text(req.geography)
 
 
 async def _run_analysis(
@@ -172,9 +183,11 @@ async def _run_analysis(
     """The whole analysis, shared by /analyze and /analyze/stream so both
     produce the identical report. `progress`, when given, is told about
     each step only once that step has really finished."""
-    # Blank geography is an explicit global scan, not a hidden local default.
-    geography_defaulted = not (req.geography and req.geography.strip())
-    resolved_geography = mississauga_data.normalize_geography(req.geography) or "Global"
+    # Blank geography preserves the existing global default. A selected
+    # place ID, including explicit Global, is resolved only by this server.
+    resolved_place = _resolve_request_place(req)
+    geography_defaulted = resolved_place is None
+    resolved_geography = resolved_place["label"] if resolved_place else "Global"
 
     # TAM's market-category classification starts right away, alongside
     # the directory lookup and the other frameworks' retrieval -- only

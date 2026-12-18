@@ -21,6 +21,7 @@ import {
 import { FRAMEWORKS, type GroundlyReport, type SavedProject } from "./types/groundly";
 import ReportView from "./components/report/ReportView";
 import { AnalyzeScreen } from "./components/workspace/AnalyzeScreen";
+import type { Place } from "./components/workspace/PlaceCombobox";
 import {
   InsightsScreen,
   MarketScreen,
@@ -46,6 +47,7 @@ export default function App() {
   const [idea, setIdea] = useState("");
   const [industry, setIndustry] = useState("");
   const [geography, setGeography] = useState("");
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [reportArrived, setReportArrived] = useState(false);
@@ -88,6 +90,7 @@ export default function App() {
         : idea.trim();
     if (
       (mode === "business" ? businessName.trim().length < 2 : idea.trim().length < 12) ||
+      (geography.trim().length > 0 && !selectedPlaceId) ||
       isRunning
     ) {
       return;
@@ -133,7 +136,7 @@ export default function App() {
           mode,
           businessName: businessName.trim() || undefined,
           industry: industry.trim() || undefined,
-          geography: geography.trim() || undefined,
+          place_id: geography.trim() ? selectedPlaceId! : undefined,
           dataSourceUrl: dataSourceUrl.trim() || undefined,
           frameworks: [...FRAMEWORKS],
           tier: "free",
@@ -162,7 +165,7 @@ export default function App() {
         title: formatIdeaTitle(trimmed),
         idea: trimmed,
         industry: industry.trim() || undefined,
-        geography: geography.trim() || undefined,
+        geography: geography.trim() ? geography.trim() : undefined,
         createdAt: Date.now(),
         versionLabel: "v1.0",
         report,
@@ -197,6 +200,8 @@ export default function App() {
     setProgress(0);
     setReportArrived(false);
     setError(null);
+    setGeography("");
+    setSelectedPlaceId(null);
     setActiveTab("analyze");
   }
 
@@ -250,7 +255,16 @@ export default function App() {
           industry={industry}
           setIndustry={setIndustry}
           geography={geography}
-          setGeography={setGeography}
+          selectedPlaceId={selectedPlaceId}
+          onGeographyTextChange={(text) => {
+            setGeography(text);
+            setSelectedPlaceId(null);
+          }}
+          onSelectPlace={(place: Place | null) => {
+            setSelectedPlaceId(place?.id ?? null);
+            if (place) setGeography(place.label);
+          }}
+          placeSearchEndpoint={`${API_BASE_URL}/api/places`}
           isRunning={isRunning}
           progress={stageView.progress}
           activeStageIndex={stageView.activeStageIndex}
