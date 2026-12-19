@@ -8,12 +8,72 @@ from routers import analysis, places
 from agents.place_index import warm_place_index
 
 
+class ExpensiveBodyLimitMiddleware:
+    """Bound request buffering for expensive endpoints before JSON parsing."""
+    PATHS = {"/api/analyze", "/api/analyze/stream", "/api/ask"}
+
+    def __init__(self, app, max_bytes: int):
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") not in self.PATHS:
+            await self.app(scope, receive, send)
+            return
+        length = next((value for key, value in scope.get("headers", []) if key.lower() == b"content-length"), None)
+        if length:
+            try:
+                too_large = int(length) > self.max_bytes
+            except ValueError:
+                too_large = True
+            if too_large:
+                await self._too_large(send)
+                return
+        chunks = []
+        size = 0
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunk = message.get("body", b"")
+            size += len(chunk)
+            if size > self.max_bytes:
+                await self._too_large(send)
+                return
+            chunks.append(chunk)
+            more = message.get("more_body", False)
+        body = b"".join(chunks)
+        delivered = False
+
+        async def replay():
+            nonlocal delivered
+            if not delivered:
+                delivered = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+    async def _too_large(self, send):
+        body = b'{"detail":"Request body exceeds the maximum allowed size."}'
+        await send({"type": "http.response.start", "status": 413,
+                    "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+
 @asynccontextmanager
 async def lifespan(_app):
     warm_place_index()
     yield
 
+
 app = FastAPI(title="Groundly API", lifespan=lifespan)
+try:
+    _max_request_bytes = min(max(int(os.getenv("EXPENSIVE_MAX_REQUEST_BYTES", "262144")), 1024), 2097152)
+except ValueError:
+    _max_request_bytes = 262144
+app.add_middleware(ExpensiveBodyLimitMiddleware, max_bytes=_max_request_bytes)
 
 
 def allowed_origins_from_config(raw: str | None) -> list[str]:
@@ -41,7 +101,7 @@ def allowed_origins_from_config(raw: str | None) -> list[str]:
         origins.append(origin)
 
     if not origins:
-        raise ValueError("At least one explicit CORS origin must be configured.")
+        raise ValueError("At least one explicit frontend origin must be configured.")
     return list(dict.fromkeys(origins))
 
 

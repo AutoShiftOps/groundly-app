@@ -32,6 +32,7 @@ interface AnalyzeScreenProps {
   onSelectPlace: (place: import("./PlaceCombobox").Place | null) => void;
   placeSearchEndpoint: string;
   isRunning: boolean;
+  progressMode: "live" | "timer";
   progress: number;
   activeStageIndex: number;
   // One entry per stage, from real stream events (or the timer fallback).
@@ -76,6 +77,7 @@ export function AnalyzeScreen({
   onSelectPlace,
   placeSearchEndpoint,
   isRunning,
+  progressMode,
   progress,
   activeStageIndex,
   stageStatuses,
@@ -87,7 +89,7 @@ export function AnalyzeScreen({
   const [tipIndex, setTipIndex] = useState(0);
   const [placeSubmitAttempted, setPlaceSubmitAttempted] = useState(false);
   const [wireframeMode, setWireframeMode] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
+    if (!(import.meta as any).env?.DEV || typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
     return params.has("wireframe");
   });
@@ -144,7 +146,7 @@ export function AnalyzeScreen({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start">
-            <button
+            {(import.meta as any).env?.DEV && <button
               type="button"
               onClick={() => setWireframeMode((w) => !w)}
               aria-pressed={wireframeMode}
@@ -156,10 +158,10 @@ export function AnalyzeScreen({
             >
               <Box className="h-3.5 w-3.5" />
               <span>Wireframe Mode</span>
-            </button>
+            </button>}
             <div className="surface-panel inline-flex items-center gap-2 rounded-xl border border-slate-700/70 px-3 py-1.5 text-xs font-medium text-slate-200">
               <Activity className="h-3.5 w-3.5 text-[#22f59d]" />
-              <span>Live analysis</span>
+              <span>{progressMode === "live" ? "Live analysis · backend events" : "Estimated progress · timer fallback"}</span>
             </div>
           </div>
         </div>
@@ -451,13 +453,13 @@ export function AnalyzeScreen({
               </div>
             </div>
 
-            {mode === "business" && (
+            {mode === "business" && selectedPlaceId && /mississauga,\s*ontario,\s*canada/i.test(geography) && (
               <div className="mt-3">
                 <label
                   htmlFor="datasource-url-input"
                   className="block text-[11px] font-medium text-slate-400"
                 >
-                  Advanced: Business Directory Source URL (optional)
+                  Mississauga-specific: Business Directory Source URL (optional)
                 </label>
                 <input
                   id="datasource-url-input"
@@ -468,8 +470,7 @@ export function AnalyzeScreen({
                   className="mt-1 w-full rounded-lg border border-slate-700/80 bg-[#050a18] px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:border-[#4a8fff] focus:outline-none"
                 />
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
-                  Only a real City of Mississauga or Esri ArcGIS open-data URL is accepted; anything
-                  else is rejected before analysis runs. Leave blank to use the default directory.
+                  This custom-directory contract is specific to Mississauga municipal open data. Only a real City of Mississauga or Esri ArcGIS open-data URL is accepted; anything else is rejected before analysis runs. Leave blank to use the default directory.
                 </p>
               </div>
             )}
@@ -510,6 +511,7 @@ export function AnalyzeScreen({
                     : error.length > 220
                       ? `${error.slice(0, 217)}…`
                       : error}
+                <button type="button" onClick={onLaunch} className="mt-3 rounded-lg border border-[#fca5a5]/50 px-3 py-1.5 font-semibold text-white hover:bg-[#f05252]/20">Retry analysis</button>
               </div>
             )}
 
@@ -541,7 +543,7 @@ export function AnalyzeScreen({
               </p>
             </div>
             <div className="flex items-center gap-2.5">
-              <button
+              {(import.meta as any).env?.DEV && <button
                 type="button"
                 onClick={() => setWireframeMode((w) => !w)}
                 aria-pressed={wireframeMode}
@@ -553,7 +555,7 @@ export function AnalyzeScreen({
               >
                 <Box className="h-3 w-3" />
                 <span>Wireframe Mode</span>
-              </button>
+              </button>}
               <span className="font-mono text-[11px] text-[#60a5fa]">
                 5-stage analysis
               </span>

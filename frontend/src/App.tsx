@@ -141,7 +141,7 @@ export default function App() {
           businessName: businessName.trim() || undefined,
           industry: industry.trim() || undefined,
           place_id: geography.trim() ? selectedPlaceId! : undefined,
-          dataSourceUrl: dataSourceUrl.trim() || undefined,
+          dataSourceUrl: selectedPlaceId && /mississauga,\s*ontario,\s*canada/i.test(geography) ? dataSourceUrl.trim() || undefined : undefined,
           frameworks: [...FRAMEWORKS],
           tier: "free",
         },
@@ -272,6 +272,7 @@ export default function App() {
           }}
           placeSearchEndpoint={`${API_BASE_URL}/api/places`}
           isRunning={isRunning}
+          progressMode={progressMode}
           progress={stageView.progress}
           activeStageIndex={stageView.activeStageIndex}
           stageStatuses={stageView.stageStatuses}
