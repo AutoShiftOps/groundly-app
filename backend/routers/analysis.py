@@ -3,9 +3,9 @@ import json
 import logging
 import sys
 from pathlib import Path
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 # Allow importing the sibling top-level 'agents' package (repo_root/agents)
 # when running backend as its own working directory (e.g. `cd backend && uvicorn main:app`).
@@ -20,6 +20,7 @@ from agents import mississauga_data  # noqa: E402
 from agents import llm_provider  # noqa: E402
 from agents.place_index import PlaceResolutionError, resolve_place_id, resolve_place_text  # noqa: E402
 from routers.progress import StageProgress  # noqa: E402
+from routers import expensive_limits  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -89,26 +90,35 @@ def build_analysis_query(idea: str, framework: str, industry: str | None = None,
 
 
 class AnalysisRequest(BaseModel):
-    idea: str
+    # Business mode can operate from businessName alone (legacy clients may
+    # submit an empty idea), so only cap length rather than requiring text.
+    idea: str = Field(max_length=4000)
     # GitHub "unify backend" follow-up: these 4 camelCase fields match
     # exactly what frontend/src/App.tsx already sends on every /api/analyze
     # call (mode/businessName/dataSourceUrl were previously silently
     # dropped by pydantic's default extra="ignore" behavior -- declaring
     # them here is what actually wires them up).
-    mode: str = "idea"  # "idea" or "business"
-    businessName: str | None = None
-    industry: str | None = None
-    geography: str | None = None
+    mode: str = Field(default="idea", max_length=32)  # "idea" or "business"
+    businessName: str | None = Field(default=None, max_length=300)
+    industry: str | None = Field(default=None, max_length=200)
+    geography: str | None = Field(default=None, max_length=200)
     # New clients send only this canonical index ID. Legacy clients may still
     # send `geography`; when both are present the server trusts the ID only.
-    place_id: str | None = None
+    place_id: str | None = Field(default=None, max_length=64)
     # Only an https:// URL on a real City of Mississauga/Esri ArcGIS
     # open-data host is accepted -- validated in analyze() below via
     # agents.mississauga_data.validate_data_source_url(), which raises
     # 400 for anything else before any network call is made.
-    dataSourceUrl: str | None = None
-    frameworks: list[str] = ["pestel", "swot", "tam", "bmc", "porter", "stp", "bcg", "value_chain", "balanced_scorecard", "ansoff"]
-    tier: str = "free"  # "free" or "paid"
+    dataSourceUrl: str | None = Field(default=None, max_length=2048)
+    frameworks: list[str] = Field(default_factory=lambda: ["pestel", "swot", "tam", "bmc", "porter", "stp", "bcg", "value_chain", "balanced_scorecard", "ansoff"], max_length=10)
+    tier: str = Field(default="free", max_length=32)  # "free" or "paid"
+
+    @field_validator("frameworks")
+    @classmethod
+    def supported_frameworks_only(cls, frameworks):
+        if any(framework not in FREE_FRAMEWORKS for framework in frameworks):
+            raise ValueError("Unsupported framework")
+        return frameworks
 
 
 class AnalysisResponse(BaseModel):
@@ -294,11 +304,16 @@ async def _run_analysis(
 
 
 @router.post("/analyze", response_model=AnalysisResponse)
-async def analyze(req: AnalysisRequest):
+async def analyze(req: AnalysisRequest, request: Request):
+    expensive_limits.check_rate_limit("analysis", request)
     error = _validation_error(req)
     if error:
         return error
-    return await _run_analysis(req, _allowed_frameworks(req))
+    await asyncio.to_thread(expensive_limits.acquire_slot)
+    try:
+        return await _run_analysis(req, _allowed_frameworks(req))
+    finally:
+        expensive_limits.release_slot()
 
 
 # Seconds between keep-alive lines while the pipeline is quiet, so idle
@@ -308,15 +323,17 @@ _STREAM_END = object()
 
 
 @router.post("/analyze/stream")
-async def analyze_stream(req: AnalysisRequest):
+async def analyze_stream(req: AnalysisRequest, request: Request):
     """Same body and same final report as /analyze, streamed as
     newline-delimited JSON: stage events in pipeline order as each step
     really finishes, then {"type": "result", "report": ...} (or
     {"type": "error", "error": ...}). A rejected request is a plain 400,
     same as /analyze, before any streaming starts."""
+    expensive_limits.check_rate_limit("analysis", request)
     error = _validation_error(req)
     if error:
         return error
+    await asyncio.to_thread(expensive_limits.acquire_slot)
     allowed = _allowed_frameworks(req)
     queue: asyncio.Queue = asyncio.Queue()
     progress = StageProgress(total=len(allowed), emit=queue.put_nowait)
@@ -330,6 +347,7 @@ async def analyze_stream(req: AnalysisRequest):
             queue.put_nowait({"type": "error", "error": "Analysis service could not complete this request."})
         finally:
             queue.put_nowait(_STREAM_END)
+            expensive_limits.release_slot()
 
     async def lines():
         task = asyncio.create_task(run())
@@ -348,6 +366,7 @@ async def analyze_stream(req: AnalysisRequest):
             # finishing work nobody will read.
             if not task.done():
                 task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
     return StreamingResponse(
         lines(),
@@ -382,10 +401,17 @@ def list_frameworks():
 # now. This endpoint does no new retrieval of its own; it only re-reads
 # the text the /analyze call already produced (see agents/report_qa.py).
 class AskRequest(BaseModel):
-    idea: str
-    question: str
-    results: dict  # same shape as AnalysisResponse.results
-    frameworks_allowed: list[str]  # AnalysisResponse.frameworks_allowed from the same report
+    idea: str = Field(min_length=1, max_length=4000)
+    question: str = Field(min_length=1, max_length=2000)
+    results: dict = Field(max_length=10)  # same shape as AnalysisResponse.results
+    frameworks_allowed: list[str] = Field(max_length=10)
+
+    @field_validator("frameworks_allowed")
+    @classmethod
+    def supported_frameworks_only(cls, frameworks):
+        if any(framework not in FREE_FRAMEWORKS for framework in frameworks):
+            raise ValueError("Unsupported framework")
+        return frameworks
 
 
 class AskResponse(BaseModel):
@@ -395,6 +421,11 @@ class AskResponse(BaseModel):
 
 
 @router.post("/ask", response_model=AskResponse)
-async def ask(req: AskRequest):
-    result = await answer_report_question(req.idea, req.results, req.frameworks_allowed, req.question)
-    return AskResponse(**result)
+async def ask(req: AskRequest, request: Request):
+    expensive_limits.check_rate_limit("ask", request)
+    await asyncio.to_thread(expensive_limits.acquire_slot)
+    try:
+        result = await answer_report_question(req.idea, req.results, req.frameworks_allowed, req.question)
+        return AskResponse(**result)
+    finally:
+        expensive_limits.release_slot()

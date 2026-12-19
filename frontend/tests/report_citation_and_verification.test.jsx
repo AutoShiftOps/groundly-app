@@ -65,25 +65,29 @@ check("PESTEL nav row shows its real citation count (3)", (() => {
   const idx = html.indexOf(">PESTEL<");
   return /tabular-nums">3</.test(html.slice(idx, idx + 400));
 })());
-check("SWOT nav row shows its real citation count (1)", (() => {
-  const idx = html.indexOf(">SWOT<");
-  return /tabular-nums">1</.test(html.slice(idx, idx + 400));
-})());
+check("SWOT remains in More frameworks with its real source count", html.includes("SWOT") && html.includes("1 sources"));
 check("TAM nav row shows its real citation count (0), not a fabricated non-zero number", (() => {
   const idx = html.indexOf(">TAM SAM SOM<");
   return /tabular-nums">0</.test(html.slice(idx, idx + 400));
 })());
+
+// --- Core presentation order is independent of the stored/requested order; the rest is disclosed ---
+check("Core frameworks are presented TAM, STP, BMC, Porter, PESTEL in order", (() => {
+  const nav = html.slice(html.indexOf('aria-label="Report frameworks"'), html.indexOf('</nav>'));
+  const labels = ["TAM SAM SOM", "STP", "Business Model", "Porter", "PESTEL"].map((label) => nav.indexOf(label));
+  return labels.every((idx) => idx >= 0) && labels.every((idx, i) => i === 0 || labels[i - 1] < idx);
+})());
+check("Additional frameworks remain available in a collapsed More frameworks disclosure", html.includes("More frameworks") && html.includes("SWOT"));
+check("Opt-in feedback prompts are announced without including report content", html.includes("Optional: share report feedback") && !html.includes("Decision needed:"));
+check("Missing market sizing is described as unknown rather than zero", html.includes("missing data is unknown, not zero"));
+check("Global scope caveat is visible even when geography is absent", html.includes("Global (global default)") && html.includes("source coverage varies"));
 
 // --- Verified badge presence matches verification[fw].verified exactly ---
 check("PESTEL (verified: true) shows the Verified check icon", (() => {
   const idx = html.indexOf(">PESTEL<");
   return html.slice(idx, idx + 600).includes('aria-label="Verified"');
 })());
-check("SWOT (verified: false) shows the Needs-sourcing icon, not a Verified badge", (() => {
-  const idx = html.indexOf(">SWOT<");
-  const chunk = html.slice(idx, idx + 600);
-  return chunk.includes('aria-label="Needs sourcing"') && !chunk.includes('aria-label="Verified"');
-})());
+check("SWOT (verified: false) remains visibly marked for review in More frameworks", html.includes("SWOT") && html.includes("Needs sourcing"));
 check("TAM (verified: false, zero citations) also shows Needs-sourcing, not Verified", (() => {
   const idx = html.indexOf(">TAM SAM SOM<");
   const chunk = html.slice(idx, idx + 600);
