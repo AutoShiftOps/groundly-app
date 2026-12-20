@@ -3,9 +3,10 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Literal
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # Allow importing the sibling top-level 'agents' package (repo_root/agents)
 # when running backend as its own working directory (e.g. `cd backend && uvicorn main:app`).
@@ -74,14 +75,36 @@ STRUCTURED_RESULT_KEYS = tuple(field_name for _suffix, field_name, _schema_name,
 QUERY_FRAMEWORK_LABELS = {"tam": "TAM/SAM/SOM"}
 
 
-def build_analysis_query(idea: str, framework: str, industry: str | None = None, geography: str | None = None) -> str:
+def build_analysis_query(
+    idea: str,
+    framework: str,
+    industry: str | None = None,
+    geography: str | None = None,
+    *,
+    mode: str = "idea",
+    business_name: str | None = None,
+    competitors: str | None = None,
+    analysis_question: str | None = None,
+) -> str:
     # docs/PHASE_5_SPEC.md C1: previously led with the framework name
     # ("PESTEL analysis for: <idea>"), which biased both local embedding
     # retrieval and the Tavily fallback toward generic framework-
     # methodology content instead of the actual idea topic. Idea leads
     # now; framework is trailing context, not the dominant term.
     label = QUERY_FRAMEWORK_LABELS.get(framework, framework.upper())
-    query = f"{idea} — {label} analysis"
+    if mode == "business":
+        name = (business_name or "").strip()
+        description = idea.strip()
+        subject = name or description
+        query = f"Existing business {subject} — {label} competitive position review"
+        if description and description.casefold() != subject.casefold():
+            query += f" | business description: {description}"
+        if competitors:
+            query += f" | competitors suggested by owner (verify with sources): {competitors.strip()}"
+        if analysis_question:
+            query += f" | founder question: {analysis_question.strip()}"
+    else:
+        query = f"{idea} — {label} analysis"
     if industry:
         query += f" | industry: {industry}"
     if geography:
@@ -98,10 +121,12 @@ class AnalysisRequest(BaseModel):
     # call (mode/businessName/dataSourceUrl were previously silently
     # dropped by pydantic's default extra="ignore" behavior -- declaring
     # them here is what actually wires them up).
-    mode: str = Field(default="idea", max_length=32)  # "idea" or "business"
+    mode: Literal["idea", "business"] = "idea"
     businessName: str | None = Field(default=None, max_length=300)
     industry: str | None = Field(default=None, max_length=200)
     geography: str | None = Field(default=None, max_length=200)
+    competitors: str | None = Field(default=None, max_length=600)
+    analysis_question: str | None = Field(default=None, max_length=600)
     # New clients send only this canonical index ID. Legacy clients may still
     # send `geography`; when both are present the server trusts the ID only.
     place_id: str | None = Field(default=None, max_length=64)
@@ -112,6 +137,19 @@ class AnalysisRequest(BaseModel):
     dataSourceUrl: str | None = Field(default=None, max_length=2048)
     frameworks: list[str] = Field(default_factory=lambda: ["pestel", "swot", "tam", "bmc", "porter", "stp", "bcg", "value_chain", "balanced_scorecard", "ansoff"], max_length=10)
     tier: str = Field(default="free", max_length=32)  # "free" or "paid"
+
+    @field_validator("businessName", "competitors", "analysis_question", mode="before")
+    @classmethod
+    def normalize_optional_text(cls, value):
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @model_validator(mode="after")
+    def business_mode_requires_name(self):
+        if self.mode == "business" and (not self.businessName or len(self.businessName) < 2):
+            raise ValueError("Enter a business name with at least 2 characters for a business comparison.")
+        return self
 
     @field_validator("frameworks")
     @classmethod
@@ -239,7 +277,11 @@ async def _run_analysis(
         if progress:
             kwargs["on_progress"] = progress.step_done
         return await run_pipeline(
-            build_analysis_query(req.idea, framework, req.industry, resolved_geography),
+            build_analysis_query(
+                req.idea, framework, req.industry, resolved_geography,
+                mode=req.mode, business_name=req.businessName,
+                competitors=req.competitors, analysis_question=req.analysis_question,
+            ),
             framework_tag=framework, directory_context=directory_result,
             idea=req.idea, industry=req.industry, business_name=req.businessName, geography=resolved_geography,
             **kwargs,

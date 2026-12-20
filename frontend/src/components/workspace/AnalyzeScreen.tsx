@@ -20,6 +20,10 @@ interface AnalyzeScreenProps {
   setMode: (val: "idea" | "business") => void;
   businessName: string;
   setBusinessName: (val: string) => void;
+  competitors: string;
+  setCompetitors: (val: string) => void;
+  analysisQuestion: string;
+  setAnalysisQuestion: (val: string) => void;
   dataSourceUrl: string;
   setDataSourceUrl: (val: string) => void;
   idea: string;
@@ -65,6 +69,10 @@ export function AnalyzeScreen({
   setMode,
   businessName,
   setBusinessName,
+  competitors,
+  setCompetitors,
+  analysisQuestion,
+  setAnalysisQuestion,
   dataSourceUrl,
   setDataSourceUrl,
   idea,
@@ -322,7 +330,7 @@ export function AnalyzeScreen({
           >
             {mode === "business" ? (
               <>
-                Audit an existing <span className="idea-gradient">business</span>
+                See how your <span className="idea-gradient">business compares</span>
               </>
             ) : (
               <>
@@ -331,8 +339,9 @@ export function AnalyzeScreen({
             )}
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-            Pressure-test the market, customer, competition, and business model—then follow every
-            finding to the sources behind it.
+            {mode === "business"
+              ? "Describe your business in your own words. Get a sourced view of its competitive position, what makes it different, key risks, and practical next steps."
+              : "Pressure-test the market, customer, competition, and business model—then follow every finding to the sources behind it."}
           </p>
 
           <form
@@ -377,7 +386,7 @@ export function AnalyzeScreen({
                   htmlFor="business-name-input"
                   className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300"
                 >
-                  Existing Business Name
+                  Business name
                 </label>
                 <input
                   id="business-name-input"
@@ -394,7 +403,7 @@ export function AnalyzeScreen({
               htmlFor="idea-textarea"
               className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-300"
             >
-              {mode === "business" ? "Additional Context (Optional)" : "Venture Concept"}
+              {mode === "business" ? "What does it do, and who does it serve?" : "Venture Concept"}
             </label>
             <textarea
               id="idea-textarea"
@@ -402,17 +411,36 @@ export function AnalyzeScreen({
               onChange={(e) => setIdea(e.target.value)}
               rows={4}
               maxLength={600}
-              placeholder="Describe the product, target customer, pricing wedge, and why now…"
+              placeholder={mode === "business"
+                ? "In your own words, describe what you sell or do, who your customers are, and what makes your business different. No business jargon needed."
+                : "Describe the product, target customer, pricing wedge, and why now…"}
               className="mt-2 w-full resize-y rounded-xl border border-slate-700/80 bg-[#050a18] p-3.5 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:border-[#4a8fff] focus:outline-none"
             />
             <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
               <span>
                 {mode === "business"
-                  ? "Enter an existing business name (min 2 chars)"
+                  ? "Start with the business name; add as much or as little detail as you like."
                   : "Minimum 12 characters to run validation"}
               </span>
               <span className="font-mono tabular-nums">{trimmedLen}/600</span>
             </div>
+
+            {mode === "business" && (
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="competitors-input" className="block text-[11px] font-medium text-slate-400">
+                    Businesses customers also consider (optional)
+                  </label>
+                  <textarea id="competitors-input" value={competitors} onChange={(e) => setCompetitors(e.target.value)} rows={2} maxLength={600} placeholder="Names or websites, if you know them" className="mt-1 w-full resize-y rounded-lg border border-slate-700/80 bg-[#050a18] p-3 text-xs leading-relaxed text-white placeholder:text-slate-600 focus:border-[#4a8fff] focus:outline-none" />
+                </div>
+                <div>
+                  <label htmlFor="analysis-question-input" className="block text-[11px] font-medium text-slate-400">
+                    What would you most like to understand? (optional)
+                  </label>
+                  <textarea id="analysis-question-input" value={analysisQuestion} onChange={(e) => setAnalysisQuestion(e.target.value)} rows={2} maxLength={600} placeholder="For example: What could help us stand out?" className="mt-1 w-full resize-y rounded-lg border border-slate-700/80 bg-[#050a18] p-3 text-xs leading-relaxed text-white placeholder:text-slate-600 focus:border-[#4a8fff] focus:outline-none" />
+                </div>
+              </div>
+            )}
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>

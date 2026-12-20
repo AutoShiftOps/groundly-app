@@ -12,6 +12,7 @@ import { hydrateReport } from "./lib/hydrate";
 import { trackEvent } from "./lib/ga4";
 import { formatIdeaTitle } from "./lib/reportStats";
 import { runAnalysis, type ProgressMode } from "./lib/analyzeStream";
+import { buildAnalysisPayload } from "./lib/analysisPayload";
 import {
   applyStreamEvent,
   initialLiveProgress,
@@ -43,6 +44,8 @@ export default function App() {
 
   const [mode, setMode] = useState<"idea" | "business">("idea");
   const [businessName, setBusinessName] = useState("");
+  const [competitors, setCompetitors] = useState("");
+  const [analysisQuestion, setAnalysisQuestion] = useState("");
   const [dataSourceUrl, setDataSourceUrl] = useState("");
   const [idea, setIdea] = useState("");
   const [industry, setIndustry] = useState("");
@@ -112,6 +115,18 @@ export default function App() {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const requestBody = buildAnalysisPayload({
+      mode,
+      idea,
+      businessName,
+      industry,
+      geography,
+      selectedPlaceId,
+      dataSourceUrl,
+      competitors,
+      analysisQuestion,
+      frameworks: FRAMEWORKS,
+    });
 
     // Fallback-only simulated progress (the backend's /api/analyze returns
     // the full report in one response): it moves stages to "passed", never
@@ -135,16 +150,7 @@ export default function App() {
     try {
       const { report: data } = await runAnalysis({
         apiBase: API_BASE_URL,
-        body: {
-          idea: idea.trim() || trimmed,
-          mode,
-          businessName: businessName.trim() || undefined,
-          industry: industry.trim() || undefined,
-          place_id: geography.trim() ? selectedPlaceId! : undefined,
-          dataSourceUrl: selectedPlaceId && /mississauga,\s*ontario,\s*canada/i.test(geography) ? dataSourceUrl.trim() || undefined : undefined,
-          frameworks: [...FRAMEWORKS],
-          tier: "free",
-        },
+        body: requestBody,
         signal: controller.signal,
         onEvent: (event) => {
           if (runTokenRef.current === token) setLiveProgress((prev) => applyStreamEvent(prev, event));
@@ -166,7 +172,7 @@ export default function App() {
 
       const newProj: SavedProject = {
         id: `proj-${Date.now()}`,
-        title: formatIdeaTitle(trimmed),
+        title: mode === "business" ? `Competitive review: ${businessName.trim()}` : formatIdeaTitle(trimmed),
         idea: trimmed,
         industry: industry.trim() || undefined,
         geography: geography.trim() ? geography.trim() : undefined,
@@ -254,6 +260,10 @@ export default function App() {
           setMode={setMode}
           businessName={businessName}
           setBusinessName={setBusinessName}
+          competitors={competitors}
+          setCompetitors={setCompetitors}
+          analysisQuestion={analysisQuestion}
+          setAnalysisQuestion={setAnalysisQuestion}
           dataSourceUrl={dataSourceUrl}
           setDataSourceUrl={setDataSourceUrl}
           idea={idea}

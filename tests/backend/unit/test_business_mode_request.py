@@ -186,3 +186,67 @@ def test_unresolvable_free_text_is_rejected_before_analysis(api_client, monkeypa
     })
     assert resp.status_code == 400
     assert "not uniquely recognized" in resp.json()["error"]
+
+
+def test_business_context_reaches_every_requested_framework_query(api_client, monkeypatch):
+    queries = []
+
+    async def fake_run_pipeline(query, framework_tag=None, directory_context=None, idea=None,
+                                industry=None, business_name=None, geography=None, **kwargs):
+        queries.append((framework_tag, query, business_name))
+        return _fake_pipeline_output(framework_tag, directory_context)
+
+    monkeypatch.setattr(analysis_module, "run_pipeline", fake_run_pipeline)
+    monkeypatch.setattr(analysis_module, "classify_market_category", AsyncMock(return_value="food"))
+    monkeypatch.setattr(
+        analysis_module, "synthesize_business_metrics",
+        AsyncMock(return_value={k: None for k in
+                                ("market_size", "competitive_pressure", "customer_segment", "business_model_fit", "risk_flags")}),
+    )
+
+    response = api_client.post("/api/analyze", json={
+        "idea": "A family-owned caterer serving offices and weddings.",
+        "mode": "business",
+        "businessName": "Food Mamba Catering",
+        "competitors": "Mamba Events; example.test",
+        "analysis_question": "What can help us stand out?",
+        "industry": "Food & Beverage",
+        "frameworks": ["pestel", "swot", "tam"],
+        "tier": "free",
+    })
+
+    assert response.status_code == 200
+    assert {framework for framework, _, _ in queries} == {"pestel", "swot", "tam"}
+    for framework, query, passed_name in queries:
+        assert "Food Mamba Catering" in query
+        assert "family-owned caterer serving offices and weddings" in query
+        assert "Mamba Events; example.test" in query
+        assert "What can help us stand out?" in query
+        assert framework.upper() in query or framework == "tam" and "TAM/SAM/SOM" in query
+        assert passed_name == "Food Mamba Catering"
+
+
+def test_business_mode_name_only_is_supported(api_client, monkeypatch):
+    _install_fast_fakes(monkeypatch)
+    response = api_client.post("/api/analyze", json={
+        "idea": "",
+        "mode": "business",
+        "businessName": "Northside Bakery",
+        "frameworks": ["pestel"],
+        "tier": "free",
+    })
+    assert response.status_code == 200
+
+
+def test_business_mode_requires_meaningful_name_and_mode_is_typed(api_client, monkeypatch):
+    _install_fast_fakes(monkeypatch)
+    missing_name = api_client.post("/api/analyze", json={
+        "idea": "Some description", "mode": "business", "businessName": " ",
+        "frameworks": ["pestel"],
+    })
+    invalid_mode = api_client.post("/api/analyze", json={
+        "idea": "Some description", "mode": "audit", "frameworks": ["pestel"],
+    })
+    assert missing_name.status_code == 422
+    assert "business name" in str(missing_name.json()).lower()
+    assert invalid_mode.status_code == 422
