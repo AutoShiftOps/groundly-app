@@ -44,3 +44,29 @@ def test_query_framework_labels_only_overrides_tam():
     for framework in FREE_FRAMEWORKS - {"tam"}:
         assert framework not in QUERY_FRAMEWORK_LABELS
     assert QUERY_FRAMEWORK_LABELS.get("tam") == "TAM/SAM/SOM"
+
+
+def test_business_query_keeps_named_business_and_owner_context_central():
+    query = build_analysis_query(
+        "A family-owned caterer serving offices and weddings.",
+        "swot",
+        industry="Food & Beverage",
+        geography="Global",
+        mode="business",
+        business_name="Food Mamba Catering",
+        competitors="Mamba Events",
+        analysis_question="What can help us stand out?",
+    )
+    assert query.startswith("Existing business Food Mamba Catering")
+    assert "business description: A family-owned caterer serving offices and weddings." in query
+    assert "competitors suggested by owner (verify with sources): Mamba Events" in query
+    assert "founder question: What can help us stand out?" in query
+    assert "industry: Food & Beverage" in query
+    assert "geography: Global" in query
+
+
+def test_business_query_name_only_and_idea_query_remain_distinct():
+    business_query = build_analysis_query("", "pestel", mode="business", business_name="Northside Bakery")
+    idea_query = build_analysis_query("a neighborhood bakery", "pestel")
+    assert business_query.startswith("Existing business Northside Bakery")
+    assert idea_query == "a neighborhood bakery — PESTEL analysis"

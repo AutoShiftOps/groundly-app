@@ -20,7 +20,19 @@ function isAbort(err: unknown): boolean {
 async function errorFrom(res: Response): Promise<string> {
   try {
     const data = await res.json();
-    return data?.error || GENERIC_ERROR;
+    if (typeof data?.error === "string" && data.error) return data.error;
+    if (typeof data?.detail === "string" && data.detail) return data.detail;
+    if (Array.isArray(data?.detail)) {
+      const messages = data.detail
+        .map((item: unknown) =>
+          item && typeof item === "object" && "msg" in item && typeof item.msg === "string"
+            ? item.msg
+            : null,
+        )
+        .filter(Boolean);
+      if (messages.length) return messages.join(" ");
+    }
+    return GENERIC_ERROR;
   } catch {
     return GENERIC_ERROR;
   }

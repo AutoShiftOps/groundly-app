@@ -13,15 +13,15 @@ import {
 } from "lucide-react";
 
 export const FRAMEWORK_NAV_ITEMS = [
-  { key: "pestel", label: "PESTEL", shortLabel: "PESTEL", icon: Globe, color: "#4a8fff" },
-  { key: "porter", label: "Porter's Five Forces", shortLabel: "Porter's 5 Forces", icon: Shield, color: "#f05252" },
-  { key: "swot", label: "SWOT", shortLabel: "SWOT", icon: Grid3X3, color: "#818cf8" },
   { key: "tam", label: "TAM SAM SOM", shortLabel: "TAM SAM SOM", icon: Target, color: "#14d8a3" },
   { key: "stp", label: "STP", shortLabel: "STP", icon: Users, color: "#38bdf8" },
+  { key: "bmc", label: "Business Model Canvas", shortLabel: "Business Model", icon: Layers, color: "#f5b041" },
+  { key: "porter", label: "Porter's Five Forces", shortLabel: "Porter's 5 Forces", icon: Shield, color: "#f05252" },
+  { key: "pestel", label: "PESTEL", shortLabel: "PESTEL", icon: Globe, color: "#4a8fff" },
+  { key: "swot", label: "SWOT", shortLabel: "SWOT", icon: Grid3X3, color: "#818cf8" },
   { key: "bcg", label: "BCG Matrix", shortLabel: "BCG Matrix", icon: Grid2X2, color: "#f5b041" },
   { key: "ansoff", label: "Ansoff Matrix", shortLabel: "Ansoff Matrix", icon: TrendingUp, color: "#14d8a3" },
   { key: "value_chain", label: "Value Chain", shortLabel: "Value Chain", icon: Link2, color: "#f05252" },
-  { key: "bmc", label: "Business Model Canvas", shortLabel: "Business Model", icon: Layers, color: "#f5b041" },
   { key: "balanced_scorecard", label: "Balanced Scorecard", shortLabel: "Balanced Score", icon: Gauge, color: "#60a5fa" },
 ] as const;
 

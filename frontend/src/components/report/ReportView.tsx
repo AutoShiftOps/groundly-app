@@ -184,6 +184,9 @@ export default function ReportView({
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [methodologyFw, setMethodologyFw] = useState<string | null>(null);
   const [showCompare, setShowCompare] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedback, setFeedback] = useState({ decision: "", useful: "", missing: "" });
+  const [feedbackCopied, setFeedbackCopied] = useState(false);
   const [shareState, setShareState] = useState<"idle" | "copied" | "error">("idle");
   const [highlightedCitation, setHighlightedCitation] = useState<{
     index: number;
@@ -218,6 +221,8 @@ export default function ReportView({
     ? report.verification?.[activeFramework]
     : undefined;
   const tamResult = report.results?.tam;
+  const coreFrameworks = FRAMEWORK_NAV_ITEMS.slice(0, 5);
+  const additionalFrameworks = FRAMEWORK_NAV_ITEMS.slice(5);
 
   const railCitations = isOverview
     ? allCitations
@@ -430,11 +435,9 @@ export default function ReportView({
             {title}
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-400">{idea}</p>
-          {report.geography && (
-            <p className="mt-2 max-w-3xl text-[11px] leading-relaxed text-slate-500">
-              The {report.geography_defaulted ? "global default" : "selected target"} guides analysis queries; source coverage varies and is not an exhaustive census of the market.
-            </p>
-          )}
+          <p className="mt-2 max-w-3xl text-[11px] leading-relaxed text-slate-500">
+            {report.geography_defaulted || !report.geography ? "Global (global default)" : `Target: ${report.geography}`} guides analysis queries; source coverage varies and is not an exhaustive census of the market.
+          </p>
         </div>
 
         <div className="no-print flex shrink-0 items-center gap-2.5">
@@ -576,7 +579,7 @@ export default function ReportView({
                 </span>
               </button>
 
-              {FRAMEWORK_NAV_ITEMS.map((item) => {
+              {coreFrameworks.map((item) => {
                 const active = activeFramework === item.key;
                 const isVerified = report.verification?.[item.key]?.verified;
                 const citCount =
@@ -621,6 +624,14 @@ export default function ReportView({
                   </button>
                 );
               })}
+              <details className="mt-1 border-t border-slate-800/80 pt-1">
+                <summary className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white">More frameworks</summary>
+                <div className="flex flex-col gap-1 pt-1">{additionalFrameworks.map((item) => {
+                  const active = activeFramework === item.key;
+                  const Icon = item.icon;
+                  return <button key={item.key} type="button" onClick={() => handleSelectFramework(item.key as FrameworkKey)} aria-current={active ? "page" : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs ${active ? "bg-[#4a8fff]/20 text-white" : "text-slate-300 hover:bg-slate-800/60"}`}><Icon className="h-3.5 w-3.5" style={{ color: item.color }} />{item.shortLabel}<span className="ml-auto flex items-center gap-2 text-[10px] text-slate-500">{report.results?.[item.key]?.citations?.length || 0}{report.verification?.[item.key]?.verified ? " · verified" : " · review"}</span></button>;
+                })}</div>
+              </details>
             </div>
           </div>
         </nav>
@@ -817,6 +828,7 @@ export default function ReportView({
               </section>
 
               {/* Featured TAM SAM SOM Panel right on Overview matching report-ux-mock.png */}
+              {!tamResult?.market_sizing && <p className="surface-panel rounded-xl p-4 text-sm leading-relaxed text-slate-300">Market-size data is unavailable in this report; missing data is unknown, not zero. Build a bottom-up estimate from target-customer counts and tested pricing, then validate the assumptions with primary sources.</p>}
               {tamResult?.market_sizing && (
                 <section className="surface-panel rounded-2xl p-5">
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3.5">
@@ -859,14 +871,14 @@ export default function ReportView({
               <section className="surface-panel rounded-2xl p-5">
                 <div className="mb-3.5 flex items-center justify-between">
                   <h3 className="font-display text-sm font-bold text-white">
-                    All 10 Strategic Frameworks
+                    Five Core Frameworks
                   </h3>
                   <span className="text-xs text-slate-400">
                     Select any framework to open diagrams & sub-tabs
                   </span>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {FRAMEWORK_NAV_ITEMS.map((item) => {
+                  {coreFrameworks.map((item) => {
                     const fwResult = report.results?.[item.key];
                     const verified = report.verification?.[item.key]?.verified;
                     const Icon = item.icon;
@@ -909,6 +921,14 @@ export default function ReportView({
                     );
                   })}
                 </div>
+                <details className="mt-4 border-t border-slate-800 pt-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-300 hover:text-white">More frameworks (5)</summary>
+                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">{additionalFrameworks.map((item) => {
+                    const fwResult = report.results?.[item.key];
+                    const Icon = item.icon;
+                    return <button key={item.key} type="button" onClick={() => handleSelectFramework(item.key as FrameworkKey)} className="surface-subpanel surface-interactive rounded-xl p-3.5 text-left"><span className="flex items-center gap-2 font-semibold text-white"><Icon className="h-4 w-4" style={{ color: item.color }} />{item.label}</span><span className="mt-1 block line-clamp-2 text-xs text-slate-400">{fwResult?.text || "Analysis ready to inspect."}</span><span className="mt-2 flex items-center gap-2 text-[10px] text-slate-500">{fwResult?.citations?.length || 0} sources · {report.verification?.[item.key]?.verified ? "Verified" : "Needs sourcing"}</span></button>;
+                  })}</div>
+                </details>
               </section>
             </>
           ) : (
@@ -1040,6 +1060,7 @@ export default function ReportView({
 
                     {subTab === "evidence" && (
                       <div className="space-y-4">
+                        <p className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs leading-relaxed text-slate-300">Sources provide factual evidence; interpretations and recommendations are model analysis. Retrieval similarity measures a text match, not source authority. A citation does not establish customer demand—validate demand directly.</p>
                         <h3 className="font-display text-sm font-bold text-white">
                           Grounded Source Evidence (
                           {activeResult.citations?.length || 0})
@@ -1047,7 +1068,7 @@ export default function ReportView({
                         {(!activeResult.citations ||
                           activeResult.citations.length === 0) && (
                           <p className="text-xs text-slate-400">
-                            No external citations were matched for this section.
+                            No external citations were matched for this section. This is an evidence gap, not proof that the market or claim does not exist. Validate directly with prospective customers, primary records, or a focused source search.
                           </p>
                         )}
                         <div className="space-y-2.5">
@@ -1164,7 +1185,7 @@ export default function ReportView({
                           </ul>
                         ) : (
                           <p className="text-xs text-slate-400">
-                            No assumptions were surfaced for this section.
+                            No assumptions were surfaced for this section; this does not mean there are no assumptions. List the uncertain beliefs behind the idea and test the riskiest one with customer interviews or a small experiment.
                           </p>
                         )}
                       </div>
@@ -1215,6 +1236,15 @@ export default function ReportView({
       </div>
       </>
       )}
+
+      <section className="no-print mt-6 rounded-xl border border-slate-800 bg-slate-900/40 p-4" aria-label="Optional report feedback">
+        <button type="button" aria-expanded={feedbackOpen} onClick={() => setFeedbackOpen((v) => !v)} className="text-sm font-semibold text-slate-300 hover:text-white">Optional: share report feedback</button>
+        {feedbackOpen && <div className="mt-3 space-y-3"><p className="text-xs text-slate-400">Feedback stays on this device until you choose to copy it. It is not sent or saved by this app.</p>
+          {[ ["decision", "What decision do you need to make?"], ["useful", "What was most useful?"], ["missing", "What was missing or wrong?"] ].map(([key, label]) => <label key={key} className="block text-xs text-slate-300">{label}<textarea value={feedback[key as keyof typeof feedback]} onChange={(e) => setFeedback((old) => ({ ...old, [key]: e.target.value }))} rows={2} className="mt-1 w-full rounded-lg border border-slate-700 bg-[#050a18] p-2 text-sm text-white" /></label>)}
+          <button type="button" onClick={async () => { const text = `Report feedback\nDecision needed: ${feedback.decision}\nMost useful: ${feedback.useful}\nMissing or wrong: ${feedback.missing}`; try { await navigator.clipboard.writeText(text); setFeedbackCopied(true); } catch { setFeedbackCopied(false); } }} className="rounded-lg bg-[#4a8fff] px-3 py-2 text-xs font-semibold text-white">{feedbackCopied ? "Feedback copied" : "Copy feedback"}</button>
+          <p className="text-[11px] text-slate-500">Your idea and report are never included automatically. Paste or share only if you choose.</p>
+        </div>}
+      </section>
 
       {methodologyFw && (
         <MethodologyModal

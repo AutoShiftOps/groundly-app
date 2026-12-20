@@ -15,6 +15,16 @@ def _reset_gemini_breaker():
     llm_provider.reset_breaker()
 
 
+@pytest.fixture(autouse=True)
+def _reset_expensive_endpoint_limits():
+    """Rate counters are process-local and must not make tests order-sensitive."""
+    from routers.expensive_limits import reset_for_tests
+
+    reset_for_tests()
+    yield
+    reset_for_tests()
+
+
 @pytest.fixture
 def api_client():
     """A FastAPI TestClient against the real app -- used by both the fast
