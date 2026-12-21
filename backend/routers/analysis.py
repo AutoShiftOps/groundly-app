@@ -300,6 +300,8 @@ async def _run_analysis(
             "assumptions": pipeline_output.get("assumptions", []),
             "actions": pipeline_output.get("actions", []),
         }
+        if "business_evidence" in pipeline_output:
+            results[framework]["business_evidence"] = pipeline_output["business_evidence"]
         for key in STRUCTURED_RESULT_KEYS:
             if key in pipeline_output:
                 results[framework][key] = pipeline_output[key]
