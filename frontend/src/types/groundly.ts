@@ -70,6 +70,11 @@ export interface StructuredPoint {
 export interface FrameworkResult {
   text: string;
   citations: GroundlyCitation[];
+  business_evidence?: {
+    status: "business_named_source" | "industry_context_only" | "insufficient_evidence";
+    cited_source_count: number;
+    notice: string;
+  };
   // Real, per-framework LLM-generated fields (agents/rag_pipeline.py's
   // ASSUMPTIONS_ACTIONS_SUFFIX) -- 2-3 items each, specific to this
   // idea's own analysis, never a generic fallback. Optional because a

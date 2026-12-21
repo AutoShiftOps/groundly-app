@@ -21,6 +21,49 @@ from agents.claim_verifier import verify_claims  # noqa: F401  module-level name
 
 logger = logging.getLogger(__name__)
 
+
+def _clean_report_narrative(text: str) -> str:
+    """Remove common malformed generation debris without rewriting claims."""
+    if not isinstance(text, str):
+        return "Insufficient grounded data available for this section."
+    text = re.sub(r"[\u200b-\u200f\ufeff]", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+([,.;:!?])", r"\1", text)
+    text = re.sub(r"\[(?:\s*)\]", "", text)
+    text = re.sub(r"\s+(?:[-–—|,:;])\s*$", "", text)
+    text = re.sub(r"\s+(?:and|or|with|of|to|for|in|by)\s*$", "", text, flags=re.IGNORECASE)
+    return text.strip()
+
+
+def _business_source_evidence(business_name: str, citations: list, chunks: list) -> dict:
+    """Assess whether cited source text names the business; this is not a claim of authority."""
+    normalized_name = re.sub(r"[^a-z0-9]+", " ", (business_name or "").casefold()).strip()
+    cited_indices = {c.get("index") for c in citations}
+    cited_chunks = [chunk for index, chunk in enumerate(chunks, start=1) if index in cited_indices]
+    name_found = bool(normalized_name) and any(
+        normalized_name in re.sub(
+            r"[^a-z0-9]+", " ",
+            f"{chunk.get('source_title') or ''} {chunk.get('chunk_text') or ''}".casefold(),
+        )
+        for chunk in cited_chunks
+    )
+    if name_found:
+        status = "business_named_source"
+        notice = "A cited source names this business; that mention alone does not verify its performance or competitive position."
+    elif citations:
+        status = "industry_context_only"
+        notice = (
+            f"Evidence limitation: cited sources do not directly identify {business_name}. "
+            "Treat these findings as industry-level context and hypotheses, not verified facts about this business."
+        )
+    else:
+        status = "insufficient_evidence"
+        notice = (
+            f"Evidence limitation: no usable sources were found for {business_name}. "
+            "The report cannot validate this business’s competitive position."
+        )
+    return {"status": status, "cited_source_count": len(citations), "notice": notice}
+
 client = AsyncOpenAI(api_key=config.OPENAI_API_KEY)
 
 EMBEDDING_MODEL = "text-embedding-3-small"
@@ -1411,6 +1454,13 @@ async def run_pipeline(
             repair_log["supported_after"], repair_log["dropped"], repair_log["converted"], repair_log["rewritten"],
             repair_log["moved_to_assumptions"], repair_log["added_citation"],
         )
+
+    result["text"] = _clean_report_narrative(result.get("text", ""))
+    business_evidence = None
+    if business_name and business_name.strip():
+        business_evidence = _business_source_evidence(business_name.strip(), result.get("citations", []), all_chunks_for_verify)
+        result["text"] = f"{result['text']}\n\n{business_evidence['notice']}".strip()
+        result["business_evidence"] = business_evidence
 
     fact_claims = verification.pop("_fact_claims", [])
     verification.pop("_uncited_factual", None)
