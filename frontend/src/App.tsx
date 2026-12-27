@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   deleteProject,
   loadProjects,
@@ -20,15 +20,28 @@ import {
   type LiveProgress,
 } from "./lib/liveProgress";
 import { FRAMEWORKS, type GroundlyReport, type SavedProject } from "./types/groundly";
-import ReportView from "./components/report/ReportView";
 import { AnalyzeScreen } from "./components/workspace/AnalyzeScreen";
 import type { Place } from "./components/workspace/PlaceCombobox";
-import {
-  InsightsScreen,
-  MarketScreen,
-  ProjectsScreen,
-} from "./components/workspace/SecondaryScreens";
 import { TopNav, type WorkspaceTab } from "./components/workspace/TopNav";
+
+const ReportView = lazy(() => import("./components/report/ReportView"));
+const ProjectsScreen = lazy(() =>
+  import("./components/workspace/SecondaryScreens").then((module) => ({ default: module.ProjectsScreen })),
+);
+const InsightsScreen = lazy(() =>
+  import("./components/workspace/SecondaryScreens").then((module) => ({ default: module.InsightsScreen })),
+);
+const MarketScreen = lazy(() =>
+  import("./components/workspace/SecondaryScreens").then((module) => ({ default: module.MarketScreen })),
+);
+
+function ScreenLoading() {
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-slate-400" role="status">
+      Loading view…
+    </div>
+  );
+}
 
 const API_BASE_URL =
   (import.meta as any).env?.VITE_API_BASE_URL || "http://localhost:8000";
@@ -293,40 +306,49 @@ export default function App() {
       )}
 
       {activeTab === "projects" && (
-        <ProjectsScreen
-          projects={projects}
-          onOpenProject={handleOpenProject}
-          onDeleteProject={handleDeleteProject}
-          onNewAnalysis={handleStartNewAnalysis}
-        />
+        <Suspense fallback={<ScreenLoading />}>
+          <ProjectsScreen
+            projects={projects}
+            onOpenProject={handleOpenProject}
+            onDeleteProject={handleDeleteProject}
+            onNewAnalysis={handleStartNewAnalysis}
+          />
+        </Suspense>
       )}
 
       {activeTab === "insights" && (
-        <InsightsScreen
-          projects={projects}
-          onOpenProject={handleOpenProject}
-        />
+        <Suspense fallback={<ScreenLoading />}>
+          <InsightsScreen
+            projects={projects}
+            onOpenProject={handleOpenProject}
+          />
+        </Suspense>
       )}
 
       {activeTab === "market" && (
-        <MarketScreen
-          project={activeProject ?? projects[0] ?? null}
-          projects={projects}
-          onNewAnalysis={handleStartNewAnalysis}
-          onOpenReport={() => {
-            if (!activeProject && projects[0]) setActiveProject(projects[0]);
-            setActiveTab("reports");
-          }}
-        />
+        <Suspense fallback={<ScreenLoading />}>
+          <MarketScreen
+            project={activeProject ?? projects[0] ?? null}
+            projects={projects}
+            onNewAnalysis={handleStartNewAnalysis}
+            onOpenReport={() => {
+              if (!activeProject && projects[0]) setActiveProject(projects[0]);
+              setActiveTab("reports");
+            }}
+          />
+        </Suspense>
       )}
 
       {activeTab === "reports" &&
         (activeProject ? (
-          <ReportView
-            project={activeProject}
-            projects={projects}
-            onStartNewAnalysis={handleStartNewAnalysis}
-          />
+          <Suspense fallback={<ScreenLoading />}>
+            <ReportView
+              project={activeProject}
+              projects={projects}
+              onStartNewAnalysis={handleStartNewAnalysis}
+              onTrackEvent={trackEvent}
+            />
+          </Suspense>
         ) : (
           <div className="mx-auto max-w-xl px-4 py-20 text-center">
             <h1 className="font-display text-2xl font-bold text-white">
