@@ -125,6 +125,12 @@ export function normalizeMarketSizing(
   return { tam, sam, som };
 }
 
+export function hasSupportedMarketSize(sizing: MarketSizing | null | undefined): boolean {
+  return [sizing?.tam, sizing?.sam, sizing?.som].some(
+    (tier) => typeof tier?.value_usd === "number" && Number.isFinite(tier.value_usd) && tier.value_usd > 0,
+  );
+}
+
 const SECTOR_MAP: Array<{ pattern: RegExp; terms: string[] }> = [
   {
     pattern: /\b(food|cater|restaurant|cafe|coffee|bakery|meal|kitchen|culinary|dining|bistro|hospitality|event)\b/i,

@@ -80,3 +80,20 @@ def test_no_citations_are_reported_as_insufficient_business_evidence():
 
     assert result["status"] == "insufficient_evidence"
     assert "cannot validate" in result["notice"]
+
+
+def test_swot_prompt_requires_business_specific_support_and_separates_industry_hypotheses():
+    swot_suffix = rag_pipeline.STRUCTURED_FRAMEWORKS["swot"][0]
+    pestel_suffix = rag_pipeline.STRUCTURED_FRAMEWORKS["pestel"][0]
+
+    assert "explicitly supports" in swot_suffix
+    assert "not as established" in swot_suffix
+    assert "explicitly supports" not in pestel_suffix
+
+
+def test_balanced_scorecard_prompt_reserves_metric_targets_for_source_reported_values():
+    scorecard_suffix = rag_pipeline.STRUCTURED_FRAMEWORKS["balanced_scorecard"][0]
+
+    assert "source explicitly reports that business's target" in scorecard_suffix
+    assert "analyst-recommended target" in scorecard_suffix
+    assert "label them as recommendations" in scorecard_suffix

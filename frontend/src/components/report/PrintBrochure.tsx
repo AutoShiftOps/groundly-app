@@ -143,6 +143,11 @@ function FrameworkCard({ frameworkKey, report }: { frameworkKey: FrameworkKey; r
         <p className="print-empty-state">Couldn't analyze — no grounded sources</p>
       ) : (
         <>
+          {result.business_evidence && (
+            <p className="print-body-text" style={{ fontStyle: "italic", color: "#7a5a00" }}>
+              Evidence note: {result.business_evidence.notice}
+            </p>
+          )}
           <p className="print-body-text">{renderTextWithInlineCitations(result.text)}</p>
           <div className="print-diagram-wrap">
             <FrameworkDiagramBody frameworkKey={frameworkKey} result={result} />

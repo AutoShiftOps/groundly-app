@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   formatUsdCompact,
+  hasSupportedMarketSize,
   inferSectorKeywords,
   normalizeMarketSizing,
   parseCurrencyStringToUsd,
@@ -42,6 +43,20 @@ test("normalizeMarketSizing repairs text labels and string CAGRs cleanly", () =>
   assert.equal(normalized?.sam?.value_usd, 640_000_000);
   assert.equal(normalized?.som?.value_usd, 24_000_000);
   assert.equal(formatUsdCompact(24_000_000), "$24M");
+});
+
+test("market-size takeaway eligibility requires at least one positive structured tier", () => {
+  assert.equal(hasSupportedMarketSize({
+    tam: { value_usd: null, label: "Not found in sources" },
+    sam: { value_usd: null, label: "Not found in sources" },
+    som: { value_usd: null, label: "Not found in sources" },
+  }), false);
+  assert.equal(hasSupportedMarketSize({
+    tam: { value_usd: 0, label: "Unverified" },
+    sam: { value_usd: 12_000_000, label: "$12M" },
+    som: null,
+  }), true);
+  assert.equal(hasSupportedMarketSize(null), false);
 });
 
 test("inferSectorKeywords extracts catering and foodservice terms for Food Mamba", () => {

@@ -822,6 +822,14 @@ def _category_breakdown_schema(field_name: str, categories: tuple[str, ...]) -> 
 
 
 def _category_instruction_suffix(kind_label: str, field_name: str, categories: tuple[str, ...]) -> str:
+    swot_evidence_rule = """
+For SWOT specifically, do not convert general category or competitor
+information into a fact about the named business. A company-specific
+strength or weakness requires a cited source that explicitly supports
+that claim about this business. Industry trends may appear only as
+clearly framed opportunities/threats or hypotheses, not as established
+facts about this company. If evidence is absent, leave the category empty.
+""" if kind_label == "SWOT" else ""
     return f"""
 Additionally, since this is a {kind_label} analysis, also populate the
 {field_name} object with one array per category ({", ".join(categories)}).
@@ -832,6 +840,7 @@ and expected if the CONTEXT doesn't cover it. citation_index is the
 number of the CONTEXT chunk (matching the [N] citation markers you use
 in narrative) that supports that specific point, or null if you can't
 attribute it to one specific chunk.
+{swot_evidence_rule}
 """ + CLAIM_TYPE_SUFFIX
 
 
@@ -887,9 +896,13 @@ metric_value/target_value all null) -- only set metric_name AND
 metric_value together, and only when the CONTEXT states a real,
 specific number for that exact point (e.g. an actual revenue figure,
 retention rate, cycle time, or training hours number). Never invent a
-plausible-sounding metric or target to fill these fields -- a point
-with no real number attached should have all three metric fields
-null, not a fabricated one. citation_index is the number of the
+plausible-sounding metric or target to fill these fields. These fields
+represent reported/observed values only: target_value may be populated
+only when a source explicitly reports that business's target. Do not
+put an analyst-recommended target in target_value; present proposed KPIs
+or targets only in the actions list and label them as recommendations.
+A point with no source-reported number should have all three metric
+fields null, not a fabricated one. citation_index is the number of the
 CONTEXT chunk (matching the [N] citation markers you use in narrative)
 that supports that specific point, or null if you can't attribute it
 to one specific chunk.
@@ -1459,7 +1472,6 @@ async def run_pipeline(
     business_evidence = None
     if business_name and business_name.strip():
         business_evidence = _business_source_evidence(business_name.strip(), result.get("citations", []), all_chunks_for_verify)
-        result["text"] = f"{result['text']}\n\n{business_evidence['notice']}".strip()
         result["business_evidence"] = business_evidence
 
     fact_claims = verification.pop("_fact_claims", [])
