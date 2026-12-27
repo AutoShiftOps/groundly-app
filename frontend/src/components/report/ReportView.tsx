@@ -50,6 +50,7 @@ import {
   type BrochureTheme,
 } from "./PrintBrochure";
 import { ReportRightRail } from "./ReportRightRail";
+import { FrameworkSidebarStatus } from "./FrameworkSidebarStatus";
 
 type FrameworkSubTab = "summary" | "evidence" | "assumptions" | "actions";
 
@@ -574,8 +575,8 @@ export default function ReportView({
 
               {coreFrameworks.map((item) => {
                 const active = activeFramework === item.key;
-                const isVerified = report.verification?.[item.key]?.verified;
-                const citCount =
+                const verification = report.verification?.[item.key];
+                const sourceCount =
                   report.results?.[item.key]?.citations?.length || 0;
                 const NavIcon = item.icon;
                 return (
@@ -599,20 +600,11 @@ export default function ReportView({
                       <span className="truncate">{item.shortLabel}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5 pl-1">
-                      <span className="font-mono text-[10px] text-slate-500 tabular-nums">
-                        {citCount}
-                      </span>
-                      {isVerified ? (
-                        <CheckCircle2
-                          className="h-3.5 w-3.5 text-[#22f59d]"
-                          aria-label="Verified"
-                        />
-                      ) : (
-                        <AlertTriangle
-                          className="h-3.5 w-3.5 text-[#ffc142]"
-                          aria-label="Needs sourcing"
-                        />
-                      )}
+                      <FrameworkSidebarStatus
+                        verification={verification}
+                        sourceCount={sourceCount}
+                        className="font-mono text-[10px] text-slate-500"
+                      />
                     </span>
                   </button>
                 );
@@ -621,8 +613,26 @@ export default function ReportView({
                 <summary className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white">More frameworks</summary>
                 <div className="flex flex-col gap-1 pt-1">{additionalFrameworks.map((item) => {
                   const active = activeFramework === item.key;
+                  const verification = report.verification?.[item.key];
+                  const sourceCount = report.results?.[item.key]?.citations?.length || 0;
                   const Icon = item.icon;
-                  return <button key={item.key} type="button" onClick={() => handleSelectFramework(item.key as FrameworkKey)} aria-current={active ? "page" : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs ${active ? "bg-[#4a8fff]/20 text-white" : "text-slate-300 hover:bg-slate-800/60"}`}><Icon className="h-3.5 w-3.5" style={{ color: item.color }} />{item.shortLabel}<span className="ml-auto flex items-center gap-2 text-[10px] text-slate-500">{report.results?.[item.key]?.citations?.length || 0}{report.verification?.[item.key]?.verified ? " · verified" : " · review"}</span></button>;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => handleSelectFramework(item.key as FrameworkKey)}
+                      aria-current={active ? "page" : undefined}
+                      className={`flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs ${active ? "bg-[#4a8fff]/20 text-white" : "text-slate-300 hover:bg-slate-800/60"}`}
+                    >
+                      <Icon className="h-3.5 w-3.5" style={{ color: item.color }} />
+                      <span>{item.shortLabel}</span>
+                      <FrameworkSidebarStatus
+                        verification={verification}
+                        sourceCount={sourceCount}
+                        className="ml-auto text-[10px] text-slate-500"
+                      />
+                    </button>
+                  );
                 })}</div>
               </details>
             </div>
