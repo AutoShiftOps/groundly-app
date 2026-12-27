@@ -1,8 +1,7 @@
-// Restores the dropped citation_header_count.test.jsx/metric_card_icons
-// coverage against the real current ReportView.tsx: the left framework-
-// nav rail's per-framework citation count and Verified/Needs-sourcing
-// badge are driven ONLY by the real report.results[fw].citations.length
-// and report.verification[fw].verified -- never a hardcoded count
+// Covers the real ReportView.tsx framework sidebar: its per-framework
+// facts-supported count comes from report.verification[fw], while source
+// count is available in the accessible tooltip -- never a bare citation
+// count or the old verified/review words.
 // (PR32's own fabrication fix: the nav used to hardcode "10" next to
 // Overview regardless of how many frameworks actually ran) and never a
 // badge that drifts from the real verification flag.
@@ -26,13 +25,13 @@ const report = {
   frameworks_allowed: ["pestel", "swot", "tam"],
   results: {
     pestel: { text: "PESTEL analysis [1][2][3].", citations: citations(3, 1) },
-    swot: { text: "SWOT analysis [1].", citations: citations(1, 10) },
+    swot: { text: "SWOT analysis [1][2][3].", citations: citations(3, 10) },
     tam: { text: "TAM analysis.", citations: [] },
   },
   verification: {
-    pestel: { verified: true, unsupported_claims: [] },
-    swot: { verified: false, unsupported_claims: ["No inline citation markers found in output"] },
-    tam: { verified: false, unsupported_claims: ["No grounded sources retrieved for this section"] },
+    pestel: { verified: true, facts_total: 4, facts_supported: 4, unsupported_claims: [] },
+    swot: { verified: true, facts_total: 4, facts_supported: 4, unsupported_claims: [] },
+    tam: { verified: false, facts_total: 0, facts_supported: 0, unsupported_claims: ["No grounded sources retrieved for this section"] },
   },
   business_metrics: {
     market_size: null, competitive_pressure: null, customer_segment: null,
@@ -56,19 +55,35 @@ check("Overview nav shows the real total framework count (3), not a hardcoded 10
   return /tabular-nums">\s*3\s*</.test(nearby.replace(/\s+/g, " "));
 })());
 
-// --- Header "N sources" reflects the real deduplicated citation count (3 + 1 + 0 = 4) ---
-check("Header shows the real total citation count (4 sources)", html.includes("4 sources"));
-check("Header never shows the wrong/stale total", !html.includes("3 sources") && !html.includes("5 sources"));
-
-// --- Each framework's nav row shows its own real citation count ---
-check("PESTEL nav row shows its real citation count (3)", (() => {
-  const idx = html.indexOf(">PESTEL<");
-  return /tabular-nums">3</.test(html.slice(idx, idx + 400));
+// --- Header "N sources" reflects the real deduplicated citation count (3 + 3 + 0 = 6) ---
+check("Header shows the real total citation count (6 sources)", html.includes("6 sources"));
+check("Header never shows the wrong/stale total", (() => {
+  const headerStart = html.indexOf("v1.0");
+  const header = html.slice(headerStart, headerStart + 500);
+  return header.includes("6 sources") && !header.includes("5 sources") && !header.includes("7 sources");
 })());
-check("SWOT remains in More frameworks with its real source count", html.includes("SWOT") && html.includes("1 sources"));
-check("TAM nav row shows its real citation count (0), not a fabricated non-zero number", (() => {
+
+// --- Sidebar rows show supported facts, with citation count in accessible details ---
+check("PESTEL nav row shows 4/4 supported facts, not its three citations", (() => {
+  const idx = html.indexOf(">PESTEL<");
+  const row = html.slice(idx, idx + 900);
+  return row.includes(">4/4</span>") &&
+    row.includes('title="4 of 4 facts supported · 3 sources"') &&
+    !row.includes(">3</span>");
+})());
+check("SWOT in More frameworks shows 4/4 supported facts, not its three citations", (() => {
+  const idx = html.indexOf(">SWOT<");
+  const row = html.slice(idx, idx + 900);
+  return row.includes(">4/4</span>") &&
+    row.includes('title="4 of 4 facts supported · 3 sources"') &&
+    !row.includes(">3</span>");
+})());
+check("TAM sidebar shows an em dash and no-facts guidance, not a citation count", (() => {
   const idx = html.indexOf(">TAM SAM SOM<");
-  return /tabular-nums">0</.test(html.slice(idx, idx + 400));
+  const row = html.slice(idx, idx + 900);
+  return row.includes(">—</span>") &&
+    row.includes('title="No facts to check"') &&
+    row.includes('aria-label="No facts to check"');
 })());
 
 // --- Core presentation order is independent of the stored/requested order; the rest is disclosed ---
@@ -82,16 +97,17 @@ check("Opt-in feedback prompts are announced without including report content", 
 check("Missing market sizing is described as unknown rather than zero", html.includes("missing data is unknown, not zero"));
 check("Global scope caveat is visible even when geography is absent", html.includes("Global (global default)") && html.includes("source coverage varies"));
 
-// --- Verified badge presence matches verification[fw].verified exactly ---
-check("PESTEL (verified: true) shows the Verified check icon", (() => {
+// --- Accessible status copy follows the facts-supported verification data ---
+check("PESTEL (4/4 supported) shows an accessible facts-supported label", (() => {
   const idx = html.indexOf(">PESTEL<");
-  return html.slice(idx, idx + 600).includes('aria-label="Verified"');
+  return html.slice(idx, idx + 600).includes('aria-label="4 of 4 facts supported · 3 sources"');
 })());
-check("SWOT (verified: false) remains visibly marked for review in More frameworks", html.includes("SWOT") && html.includes("Needs sourcing"));
-check("TAM (verified: false, zero citations) also shows Needs-sourcing, not Verified", (() => {
+check("SWOT (4/4 supported) is accessible in More frameworks", html.includes("SWOT") && html.includes('aria-label="4 of 4 facts supported · 3 sources"'));
+check("Overview framework cards retain their existing source-count and Verified labels", html.includes("3 sources · ") && html.includes("Verified"));
+check("TAM with no facts has no-facts accessibility text", (() => {
   const idx = html.indexOf(">TAM SAM SOM<");
   const chunk = html.slice(idx, idx + 600);
-  return chunk.includes('aria-label="Needs sourcing"') && !chunk.includes('aria-label="Verified"');
+  return chunk.includes('aria-label="No facts to check"');
 })());
 
-finish("ReportView left-nav citation counts and verified badges reflect only real data");
+finish("ReportView sidebar facts counts reflect verification data and preserve Overview source labels");
