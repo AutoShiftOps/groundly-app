@@ -57,6 +57,7 @@ interface ReportViewProps {
   project: SavedProject;
   projects: SavedProject[];
   onStartNewAnalysis: () => void;
+  onTrackEvent?: (name: string, params?: Record<string, unknown>) => void;
 }
 
 export const TONE_HEX: Record<VerdictTone, string> = {
@@ -175,6 +176,7 @@ export default function ReportView({
   project,
   projects,
   onStartNewAnalysis,
+  onTrackEvent,
 }: ReportViewProps) {
   const { idea, report } = project;
   const [activeFramework, setActiveFramework] = useState<"overview" | FrameworkKey>(
@@ -286,16 +288,7 @@ export default function ReportView({
     // "Background graphics" on -- say so once, briefly, then print anyway.
     const firstTip = brochureTheme === "dark" && claimPrintTip();
     if (firstTip) setShowPrintTip(true);
-    // Dynamically imported (same convention handleExportPdf already
-    // uses below for @react-pdf/renderer) -- ga4.js reads
-    // import.meta.env at module-evaluation time, which the SSR test
-    // bundler (esbuild, platform=node, no Vite env shim) can't
-    // resolve. A top-level import would crash every *.test.jsx file
-    // that renders ReportView, even though they never click this
-    // button. Deferring it into the handler itself (never invoked
-    // during SSR rendering) avoids that entirely.
-    const { trackEvent } = await import("../../lib/ga4");
-    trackEvent("report_printed");
+    onTrackEvent?.("report_printed");
     try {
       await document.fonts?.ready;
     } catch {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -13,7 +13,8 @@ import {
 import { STAGE_DEFINITIONS } from "../../lib/reportStats";
 import type { StageStatus } from "../../types/groundly";
 import { PlaceCombobox } from "./PlaceCombobox";
-import TrainScene3D from "../three/TrainScene3D";
+
+const TrainScene3D = lazy(() => import("../three/TrainScene3D"));
 
 interface AnalyzeScreenProps {
   mode: "idea" | "business";
@@ -175,18 +176,26 @@ export function AnalyzeScreen({
         </div>
 
         {/* Full-Width 3D Bullet Express Train Theater */}
-        <TrainScene3D
-          activeStageIndex={activeStageIndex}
-          progress={progress}
-          stageStatuses={stageStatuses}
-          stageLabels={stageLabels}
-          isRunning
-          selectedStageIndex={selectedStage}
-          onSelectStage={setSelectedStage}
-          heightClass="h-[290px] md:h-[326px]"
-          wireframeMode={wireframeMode}
-          onToggleWireframeMode={() => setWireframeMode((w) => !w)}
-        />
+        <Suspense
+          fallback={
+            <div className="surface-panel flex h-[290px] items-center justify-center rounded-2xl border border-slate-800 md:h-[326px]" role="status">
+              <span className="text-sm text-slate-400">Loading train visualization…</span>
+            </div>
+          }
+        >
+          <TrainScene3D
+            activeStageIndex={activeStageIndex}
+            progress={progress}
+            stageStatuses={stageStatuses}
+            stageLabels={stageLabels}
+            isRunning
+            selectedStageIndex={selectedStage}
+            onSelectStage={setSelectedStage}
+            heightClass="h-[290px] md:h-[326px]"
+            wireframeMode={wireframeMode}
+            onToggleWireframeMode={() => setWireframeMode((w) => !w)}
+          />
+        </Suspense>
 
         {/* Centered Overall Progress Bar matching mockup */}
         <div className="mt-0.5 flex flex-col items-center text-center">
