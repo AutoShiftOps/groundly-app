@@ -34,7 +34,7 @@ import {
   Zap,
 } from "lucide-react";
 import { computeShareOfParentPct } from "../../lib/reportStats";
-import { formatUsdCompact, hasSupportedMarketSize, normalizeMarketSizing } from "../../lib/marketSizing";
+import { formatUsdCompact, hasSupportedMarketSize, marketSizeTakeaway, normalizeMarketSizing } from "../../lib/marketSizing";
 import type {
   FrameworkKey,
   FrameworkResult,
@@ -210,26 +210,10 @@ export function TamConcentricDiagram({
   ];
 
   const topCitations = (result?.citations || []).slice(0, 3);
-  // "Key Takeaway" used to always fall through to a hardcoded sentence
-  // ("Bottom-up serviceable sizing isolates your realistic 3-year
-  // wedge.") on every single report, since MarketTier.note is a legacy
-  // field the backend never actually populates -- confirmed dead code,
-  // not a real fallback. Real content instead: the narrative's own
-  // first sentence (same text the Summary tab already shows, just
-  // truncated to one line), stripped of its [N] markers since this is
-  // a short-form card, not the full cited narrative. Hidden entirely
-  // when there's no real narrative to pull from, rather than inventing
-  // one.
-  const takeaway = (() => {
-    // A narrative may mention sector figures that failed the structured
-    // market/category checks. Do not promote those figures as a positive
-    // takeaway when every TAM/SAM/SOM tier was rejected or unavailable.
-    if (!hasAnyRealValue) return null;
-    const text = (result?.text || "").trim();
-    if (!text || text.startsWith("Insufficient grounded data")) return null;
-    const firstSentence = text.split(/(?<=[.!?])\s+/)[0];
-    return firstSentence ? firstSentence.replace(/\s*\[\d+\]/g, "").trim() : null;
-  })();
+  // Never promote a narrative sentence that may mix supported market
+  // figures with rejected sector estimates. The takeaway comes only from
+  // a structured tier that passed the backend's market-size checks.
+  const takeaway = marketSizeTakeaway(normalizedSizing);
 
   return (
     // Container queries, not viewport breakpoints: the card's own width

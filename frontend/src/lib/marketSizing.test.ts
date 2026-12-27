@@ -4,6 +4,7 @@ import {
   formatUsdCompact,
   hasSupportedMarketSize,
   inferSectorKeywords,
+  marketSizeTakeaway,
   normalizeMarketSizing,
   parseCurrencyStringToUsd,
 } from "./marketSizing";
@@ -57,6 +58,24 @@ test("market-size takeaway eligibility requires at least one positive structured
     som: null,
   }), true);
   assert.equal(hasSupportedMarketSize(null), false);
+});
+
+test("market-size takeaway uses only a populated structured tier and labels uncited estimates", () => {
+  assert.equal(marketSizeTakeaway({
+    tam: { value_usd: null, label: "Not found in sources" },
+    sam: { value_usd: null, label: "Not found in sources" },
+    som: null,
+  }), null);
+  assert.equal(marketSizeTakeaway({
+    tam: { value_usd: 12_000_000, label: "$12M", citation_index: null, tier_description: "local cafe market estimate" },
+    sam: null,
+    som: null,
+  }), "Uncited TAM estimate: $12M — local cafe market estimate. Verify before use.");
+  assert.equal(marketSizeTakeaway({
+    tam: { value_usd: 12_000_000, label: "$12M", citation_index: 2, tier_description: "Canadian cafe market" },
+    sam: null,
+    som: null,
+  }), "Source-linked TAM: $12M — Canadian cafe market.");
 });
 
 test("inferSectorKeywords extracts catering and foodservice terms for Food Mamba", () => {
