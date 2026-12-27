@@ -1036,6 +1036,18 @@ export default function ReportView({
 
                     {subTab === "summary" && (
                       <div className="space-y-6">
+                        {activeResult.business_evidence && (
+                          <p
+                            className={`rounded-xl border px-4 py-3 text-xs leading-relaxed ${
+                              activeResult.business_evidence.status === "business_named_source"
+                                ? "border-sky-500/30 bg-sky-500/5 text-sky-100"
+                                : "border-amber-500/30 bg-amber-500/5 text-amber-100"
+                            }`}
+                            role="note"
+                          >
+                            {activeResult.business_evidence.notice}
+                          </p>
+                        )}
                         <p className="text-sm leading-relaxed text-slate-200">
                           {renderTextWithInlineCitations(
                             activeResult.text,

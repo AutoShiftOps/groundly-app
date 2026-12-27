@@ -125,6 +125,30 @@ export function normalizeMarketSizing(
   return { tam, sam, som };
 }
 
+export function hasSupportedMarketSize(sizing: MarketSizing | null | undefined): boolean {
+  return [sizing?.tam, sizing?.sam, sizing?.som].some(
+    (tier) => typeof tier?.value_usd === "number" && Number.isFinite(tier.value_usd) && tier.value_usd > 0,
+  );
+}
+
+export function marketSizeTakeaway(sizing: MarketSizing | null | undefined): string | null {
+  const candidates = [
+    { name: "TAM", tier: sizing?.tam },
+    { name: "SAM", tier: sizing?.sam },
+    { name: "SOM", tier: sizing?.som },
+  ];
+  const candidate = candidates.find(({ tier }) =>
+    typeof tier?.value_usd === "number" && Number.isFinite(tier.value_usd) && tier.value_usd > 0,
+  );
+  if (!candidate) return null;
+
+  const description = candidate.tier?.tier_description?.trim();
+  if (candidate.tier?.citation_index == null) {
+    return `Uncited ${candidate.name} estimate: ${candidate.tier?.label || formatUsdCompact(candidate.tier?.value_usd)}${description ? ` — ${description}` : ""}. Verify before use.`;
+  }
+  return `Source-linked ${candidate.name}: ${candidate.tier?.label || formatUsdCompact(candidate.tier?.value_usd)}${description ? ` — ${description}` : ""}.`;
+}
+
 const SECTOR_MAP: Array<{ pattern: RegExp; terms: string[] }> = [
   {
     pattern: /\b(food|cater|restaurant|cafe|coffee|bakery|meal|kitchen|culinary|dining|bistro|hospitality|event)\b/i,
