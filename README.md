@@ -1,4 +1,4 @@
-# Groundly (working name) — AI-Grounded Business Decision Platform
+# Tekharyn — AI-Grounded Business Decision Platform
 
 Grounded, multi-framework business analysis reports (PESTEL, Porter's Five Forces, SWOT, TAM/SAM/SOM, STP, BCG, Ansoff, Value Chain, BMC, Balanced Scorecard) synthesized into one decision-ready recommendation, backed by RAG-based citations to reduce hallucination.
 
