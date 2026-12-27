@@ -599,18 +599,26 @@ export function AnalyzeScreen({
             </div>
           </div>
 
-          <TrainScene3D
-            activeStageIndex={-1}
-            progress={0}
-            isRunning={false}
-            selectedStageIndex={selectedStage}
-            onSelectStage={(idx) =>
-              setSelectedStage((prev) => (prev === idx ? null : idx))
+          <Suspense
+            fallback={
+              <div className="surface-panel flex h-[360px] items-center justify-center rounded-2xl border border-slate-800 md:h-[440px]" role="status">
+                <span className="text-sm text-slate-400">Loading train visualization…</span>
+              </div>
             }
-            heightClass="h-[360px] md:h-[440px]"
-            wireframeMode={wireframeMode}
-            onToggleWireframeMode={() => setWireframeMode((w) => !w)}
-          />
+          >
+            <TrainScene3D
+              activeStageIndex={-1}
+              progress={0}
+              isRunning={false}
+              selectedStageIndex={selectedStage}
+              onSelectStage={(idx) =>
+                setSelectedStage((prev) => (prev === idx ? null : idx))
+              }
+              heightClass="h-[360px] md:h-[440px]"
+              wireframeMode={wireframeMode}
+              onToggleWireframeMode={() => setWireframeMode((w) => !w)}
+            />
+          </Suspense>
 
           {/* Selected Stage Quick Brief */}
           <div className="surface-panel mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3">
